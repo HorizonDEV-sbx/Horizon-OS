@@ -9,6 +9,7 @@ RUN sed -i 's/^Components: main$/Components: main restricted universe multiverse
       squashfs-tools xorriso mtools dosfstools \
       grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed \
       ovmf rsync zstd file \
+      librsvg2-bin fonts-dejavu-core python3-minimal \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

@@ -1,0 +1,94 @@
+# Horizon OS — splash di avvio (Plymouth, plugin "script")
+# Immagini richieste nella stessa cartella: logo.png, bar.png, track.png (generate da 40-branding.sh)
+
+Window.SetBackgroundTopColor(0.07, 0.03, 0.10);
+Window.SetBackgroundBottomColor(0.03, 0.01, 0.05);
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+
+# --- Logo (pulsa lentamente) ---
+logo_src = Image("logo.png");
+logo_h = H * 0.16;
+logo_scale = logo_h / logo_src.GetHeight();
+logo_img = logo_src.Scale(logo_src.GetWidth() * logo_scale, logo_h);
+logo = Sprite(logo_img);
+logo.SetX(W / 2 - logo_img.GetWidth() / 2);
+logo.SetY(H / 2 - logo_img.GetHeight() / 2 - H * 0.05);
+logo.SetZ(10);
+
+# --- Nome ---
+name_img = Image.Text("Horizon OS", 0.95, 0.90, 0.97, 1, "Sans Bold 22");
+name = Sprite(name_img);
+name.SetX(W / 2 - name_img.GetWidth() / 2);
+name.SetY(logo.GetY() + logo_img.GetHeight() + H * 0.03);
+name.SetZ(10);
+
+# --- Barra di avanzamento ---
+bar_w = W * 0.16;
+bar_h = 6;
+track_img = Image("track.png").Scale(bar_w, bar_h);
+track = Sprite(track_img);
+track.SetX(W / 2 - bar_w / 2);
+track.SetY(name.GetY() + name_img.GetHeight() + H * 0.035);
+track.SetZ(10);
+
+bar_src = Image("bar.png");
+bar = Sprite();
+bar.SetX(track.GetX());
+bar.SetY(track.GetY());
+bar.SetZ(11);
+
+fun progress_cb(duration, progress) {
+  w = Math.Int(bar_w * progress);
+  if (w < bar_h) w = bar_h;
+  bar.SetImage(bar_src.Scale(w, bar_h));
+}
+Plymouth.SetBootProgressFunction(progress_cb);
+
+tick = 0;
+fun refresh_cb() {
+  tick++;
+  logo.SetOpacity(0.78 + 0.22 * Math.Sin(tick / 14));
+}
+Plymouth.SetRefreshFunction(refresh_cb);
+
+# --- Messaggi (es. "Controllo del disco...") ---
+msg = Sprite();
+msg.SetZ(10);
+fun message_cb(text) {
+  img = Image.Text(text, 0.80, 0.72, 0.86, 1, "Sans 12");
+  msg.SetImage(img);
+  msg.SetX(W / 2 - img.GetWidth() / 2);
+  msg.SetY(H * 0.90);
+}
+Plymouth.SetMessageFunction(message_cb);
+
+# --- Richiesta password (dischi cifrati) ---
+prompt = Sprite();
+bullets = Sprite();
+prompt.SetZ(20);
+bullets.SetZ(20);
+
+fun password_cb(prompt_text, count) {
+  p = Image.Text(prompt_text, 0.95, 0.90, 0.97, 1, "Sans 14");
+  prompt.SetImage(p);
+  prompt.SetX(W / 2 - p.GetWidth() / 2);
+  prompt.SetY(track.GetY() + H * 0.05);
+  s = "";
+  for (i = 0; i < count; i++) s += "●";
+  if (count == 0) s = " ";
+  b = Image.Text(s, 0.80, 0.30, 0.94, 1, "Sans 16");
+  bullets.SetImage(b);
+  bullets.SetX(W / 2 - b.GetWidth() / 2);
+  bullets.SetY(prompt.GetY() + p.GetHeight() + 10);
+  prompt.SetOpacity(1);
+  bullets.SetOpacity(1);
+}
+Plymouth.SetDisplayPasswordFunction(password_cb);
+
+fun normal_cb() {
+  prompt.SetOpacity(0);
+  bullets.SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(normal_cb);

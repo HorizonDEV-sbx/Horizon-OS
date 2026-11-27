@@ -1,0 +1,4 @@
+# Splash di Plasma disattivato: lo splash di avvio è Plymouth (più veloce, meno RAM al login)
+[KSplash]
+Engine=none
+Theme=None

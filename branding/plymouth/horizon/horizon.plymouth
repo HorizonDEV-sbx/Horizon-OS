@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Horizon OS
+Description=Logo Horizon OS con barra di avanzamento viola (#cc4df0)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/horizon
+ScriptFile=/usr/share/plymouth/themes/horizon/horizon.script

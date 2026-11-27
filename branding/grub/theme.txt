@@ -1,0 +1,69 @@
+# Horizon OS — tema GRUB (supporto live e sistema installato)
+title-text: ""
+desktop-image: "background.jpg"
+desktop-image-scale-method: "crop"
+desktop-color: "#120818"
+terminal-font: "DejaVu Sans Regular 16"
+terminal-left: "10%"
+terminal-top: "20%"
+terminal-width: "80%"
+terminal-height: "60%"
+
+# GRUB disegna i componenti in ordine inverso: l'ultimo del file sta sotto.
+
++ label {
+  id = "__timeout__"
+  left = 0
+  top = 40%+244
+  width = 100%
+  align = "center"
+  text = "Avvio automatico tra %d secondi"
+  font = "DejaVu Sans Regular 16"
+  color = "#efe3f4"
+}
+
++ boot_menu {
+  left = 50%-300
+  top = 40%
+  width = 600
+  height = 300
+  menu_pixmap_style = "menu_*.png"
+  item_font = "DejaVu Sans Regular 20"
+  item_color = "#efe3f4"
+  selected_item_font = "DejaVu Sans Bold 20"
+  selected_item_color = "#ffffff"
+  selected_item_pixmap_style = "select_*.png"
+  item_height = 48
+  item_padding = 18
+  item_spacing = 10
+  icon_width = 0
+  icon_height = 0
+  scrollbar = false
+}
+
++ label {
+  left = 0
+  top = 16%+108
+  width = 100%
+  align = "center"
+  text = "Horizon OS"
+  font = "DejaVu Sans Bold 24"
+  color = "#f6ecfa"
+}
+
++ image {
+  left = 50%-48
+  top = 16%
+  width = 96
+  height = 96
+  file = "logo.png"
+}
+
+# Riquadro scuro dietro logo e titolo (leggibilità su sfondi chiari)
++ image {
+  left = 50%-150
+  top = 16%-20
+  width = 300
+  height = 190
+  file = "menu_c.png"
+}

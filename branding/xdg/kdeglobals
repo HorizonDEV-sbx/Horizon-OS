@@ -1,0 +1,11 @@
+[General]
+ColorScheme=HorizonDark
+AccentColor=204,77,240
+accentColorFromWallpaper=false
+
+[KDE]
+LookAndFeelPackage=org.horizon.desktop
+widgetStyle=Breeze
+
+[Icons]
+Theme=breeze-dark

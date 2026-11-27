@@ -1,0 +1,4 @@
+# Horizon OS: sfondo del login SDDM (tema Breeze)
+[General]
+type=image
+background=/usr/share/wallpapers/Horizon/contents/images/wallpaper.jpg

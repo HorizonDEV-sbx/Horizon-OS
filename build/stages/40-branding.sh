@@ -1,0 +1,118 @@
+# Stage 40: branding Horizon OS (logo, Plymouth, GRUB, Plasma, SDDM, GTK)
+# Asset sorgente: branding/assets (vedi README → "Sostituire gli asset")
+chroot_mount
+
+B=$SRC/branding
+A=$B/assets
+# Il file definitivo (es. logo.svg) ha la precedenza sul PLACEHOLDER-
+pick() { for f in "$@"; do [[ -f $f ]] && { echo "$f"; return 0; }; done; return 1; }
+LOGO_SVG=$(pick "$A/logo.svg" "$A/PLACEHOLDER-logo.svg")                   || die "manca il logo"
+START_SVG=$(pick "$A/start-icon.svg" "$A/PLACEHOLDER-start-icon.svg")      || die "manca l'icona Start"
+WALLPAPER=$(pick "$A/wallpaper.jpg" "$A/wallpaper.png" "$A/PLACEHOLDER-wallpaper.jpg") || die "manca lo sfondo"
+log "logo: $(basename "$LOGO_SVG"), sfondo: $(basename "$WALLPAPER")"
+
+svg2png() { rsvg-convert -w "$2" -h "$2" -o "$3" "$1"; }   # svg size out
+solid()   { printf '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" rx="%s" fill="%s" fill-opacity="%s"/></svg>' "$3" "$1" "$2"; }
+
+# --- Pacchetti per lo splash ---
+apt_install plymouth plymouth-label
+
+# --- Icone: logo distribuzione (os-release LOGO=horizon-logo) e pulsante Start ---
+ICONS=$CHROOT/usr/share/icons/hicolor
+mkdir -p "$ICONS/scalable/apps"
+install -m644 "$LOGO_SVG"  "$ICONS/scalable/apps/horizon-logo.svg"
+install -m644 "$START_SVG" "$ICONS/scalable/apps/horizon-start.svg"
+for s in 16 22 32 48 64 128 256; do
+  mkdir -p "$ICONS/${s}x${s}/apps"
+  svg2png "$LOGO_SVG"  $s "$ICONS/${s}x${s}/apps/horizon-logo.png"
+  svg2png "$START_SVG" $s "$ICONS/${s}x${s}/apps/horizon-start.png"
+done
+mkdir -p "$CHROOT/usr/share/pixmaps"
+ln -sf ../icons/hicolor/256x256/apps/horizon-logo.png "$CHROOT/usr/share/pixmaps/horizon-logo.png"
+in_chroot gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
+
+# --- Plymouth ---
+PT=$CHROOT/usr/share/plymouth/themes/horizon
+mkdir -p "$PT"
+cp "$B"/plymouth/horizon/* "$PT/"
+svg2png "$LOGO_SVG" 512 "$PT/logo.png"
+solid "#cc4df0" 1 3   > "$WORK/bar.svg";   rsvg-convert -w 64 -h 6 -o "$PT/bar.png"   "$WORK/bar.svg"
+solid "#ffffff" 0.18 3 > "$WORK/track.svg"; rsvg-convert -w 64 -h 6 -o "$PT/track.png" "$WORK/track.svg"
+in_chroot update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+  /usr/share/plymouth/themes/horizon/horizon.plymouth 200
+in_chroot update-alternatives --set default.plymouth /usr/share/plymouth/themes/horizon/horizon.plymouth
+mkdir -p "$CHROOT/etc/plymouth"
+printf '[Daemon]\nTheme=horizon\nShowDelay=0\n' > "$CHROOT/etc/plymouth/plymouthd.conf"
+
+# --- GRUB (tema condiviso: ISO live e sistema installato) ---
+GT=$CHROOT/usr/share/grub/themes/horizon
+mkdir -p "$GT"
+cp "$B/grub/theme.txt" "$GT/"
+cp "$WALLPAPER" "$GT/background.jpg"
+svg2png "$LOGO_SVG" 96 "$GT/logo.png"
+solid "#cc4df0" 0.92 0 > "$WORK/sel.svg";  rsvg-convert -w 16 -h 16 -o "$GT/select_c.png" "$WORK/sel.svg"
+solid "#1a0c24" 0.72 0 > "$WORK/menu.svg"; rsvg-convert -w 16 -h 16 -o "$GT/menu_c.png"   "$WORK/menu.svg"
+for spec in "Regular 16" "Regular 20" "Bold 20" "Bold 24"; do
+  set -- $spec
+  f=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+  [[ $1 == Bold ]] && f=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+  grub-mkfont -s "$2" -o "$GT/dejavu_${1,,}_$2.pf2" "$f"
+done
+mkdir -p "$CHROOT/etc/default/grub.d"
+cat > "$CHROOT/etc/default/grub.d/50-horizon.cfg" <<'EOF'
+# Horizon OS
+GRUB_DISTRIBUTOR="Horizon OS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_GFXMODE=auto
+GRUB_THEME=/usr/share/grub/themes/horizon/theme.txt
+EOF
+
+# --- Plasma: schema colori, aspetto, sfondo ---
+mkdir -p "$CHROOT/usr/share/color-schemes" "$CHROOT/usr/share/plasma/look-and-feel" "$CHROOT/usr/share/wallpapers"
+cp "$B/plasma/color-schemes/HorizonDark.colors" "$CHROOT/usr/share/color-schemes/"
+rsync -a --delete "$B/plasma/look-and-feel/org.horizon.desktop/" "$CHROOT/usr/share/plasma/look-and-feel/org.horizon.desktop/"
+WP=$CHROOT/usr/share/wallpapers/Horizon
+rm -rf "$WP"; mkdir -p "$WP/contents/images"
+cp "$B/plasma/wallpaper/Horizon/metadata.json" "$WP/"
+cp "$WALLPAPER" "$WP/contents/images/wallpaper.jpg"
+# Plasma sceglie l'immagine in base al nome "LARGHEZZAxALTEZZA"
+read -r WW WH < <(python3 -c 'import sys,struct
+d=open(sys.argv[1],"rb").read()
+if d[:8]==b"\x89PNG\r\n\x1a\n": print(*struct.unpack(">II",d[16:24])); sys.exit()
+i=2
+while i<len(d):
+  m,l=d[i+1],struct.unpack(">H",d[i+2:i+4])[0]
+  if m in (0xC0,0xC1,0xC2): h,w=struct.unpack(">HH",d[i+5:i+9]); print(w,h); break
+  i+=2+l' "$WALLPAPER")
+ext=${WALLPAPER##*.}
+cp "$WALLPAPER" "$WP/contents/images/${WW}x${WH}.$ext"
+cp "$WALLPAPER" "$WP/contents/screenshot.$ext"
+log "sfondo ${WW}x${WH}"
+
+# --- Default di sistema (KDE, GTK, SDDM) ---
+mkdir -p "$CHROOT/etc/xdg" "$CHROOT/etc/gtk-3.0" "$CHROOT/etc/gtk-4.0"
+cp "$B"/xdg/* "$CHROOT/etc/xdg/"
+cp "$B/gtk/settings.ini" "$CHROOT/etc/gtk-3.0/settings.ini"
+cp "$B/gtk/settings.ini" "$CHROOT/etc/gtk-4.0/settings.ini"
+cp "$B/sddm-theme.conf.user" "$CHROOT/usr/share/sddm/themes/breeze/theme.conf.user"
+# Il greeter SDDM usa i colori/icone dell'utente "sddm"
+mkdir -p "$CHROOT/var/lib/sddm/.config"
+cp "$B/xdg/kdeglobals" "$CHROOT/var/lib/sddm/.config/kdeglobals"
+in_chroot chown -R sddm:sddm /var/lib/sddm/.config 2>/dev/null || true
+
+# Permessi: gli asset sorgente possono arrivare con permessi restrittivi (es. 600)
+chmod -R u=rwX,go=rX "$CHROOT/usr/share/wallpapers/Horizon" "$GT" "$PT" \
+  "$CHROOT/usr/share/plasma/look-and-feel/org.horizon.desktop" "$CHROOT/usr/share/color-schemes/HorizonDark.colors" \
+  "$ICONS/scalable/apps/horizon-logo.svg" "$ICONS/scalable/apps/horizon-start.svg"
+chmod 644 "$CHROOT"/etc/xdg/{kdeglobals,ksplashrc,kscreenlockerrc,plasmarc,kded6rc,baloofilerc} \
+  "$CHROOT/usr/share/sddm/themes/breeze/theme.conf.user" "$CHROOT"/etc/gtk-{3,4}.0/settings.ini
+
+# --- Console: niente riferimenti Ubuntu nel messaggio di login ---
+for f in 10-help-text 50-motd-news 88-esm-announce 91-contract-ua-esm-status 91-release-upgrade 95-hwe-eol; do
+  rm -f "$CHROOT/etc/update-motd.d/$f"
+done
+printf '\n%s è basato su Ubuntu ed è composto da software libero; i termini di\ndistribuzione di ogni programma sono in /usr/share/doc/*/copyright.\n%s è fornito SENZA ALCUNA GARANZIA, nei limiti consentiti dalla legge.\n\n' \
+  "$HORIZON_NAME" "$HORIZON_NAME" > "$CHROOT/etc/legal"
+
+# Il default layout del look-and-feel viene applicato solo se Plasma non ha già una configurazione
+log "branding installato"

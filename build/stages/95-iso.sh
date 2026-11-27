@@ -21,12 +21,16 @@ cp "$MOKMGR"   "$ISODIR/EFI/boot/mmx64.efi"
 # Configurazione GRUB del supporto live
 cp "$SRC/build/iso/grub.cfg" "$ISODIR/boot/grub/grub.cfg"
 sed -i "s/@NAME@/$HORIZON_NAME/g" "$ISODIR/boot/grub/grub.cfg"
-[[ -d "$SRC/branding/grub" ]] && rsync -a "$SRC/branding/grub/" "$ISODIR/boot/grub/"
+# Tema GRUB generato dallo stage 40 (stesso tema del sistema installato)
+if [[ -d "$CHROOT/usr/share/grub/themes/horizon" ]]; then
+  mkdir -p "$ISODIR/boot/grub/themes"
+  rsync -a --delete "$CHROOT/usr/share/grub/themes/horizon/" "$ISODIR/boot/grub/themes/horizon/"
+fi
 
 # BIOS legacy: immagine El Torito GRUB i386-pc
 grub-mkimage -O i386-pc-eltorito -p /boot/grub -o "$ISODIR/boot/grub/i386-pc/eltorito.img" \
   biosdisk iso9660 part_msdos part_gpt fat ext2 normal search search_fs_file search_label \
-  configfile linux echo test ls cat gzio all_video gfxterm font png serial terminal
+  configfile linux echo test ls cat gzio all_video gfxterm gfxterm_background gfxmenu font png jpeg serial terminal
 cp /usr/lib/grub/i386-pc/*.mod /usr/lib/grub/i386-pc/*.lst "$ISODIR/boot/grub/i386-pc/" 2>/dev/null || true
 
 # Partizione EFI (FAT) per l'avvio UEFI da USB/CD
