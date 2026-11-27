@@ -1,0 +1,60 @@
+# KDE Plasma 6 ridotto (Fase 2). Installato con --no-install-recommends:
+# ogni componente è scelto esplicitamente. NON include: Discover, Akonadi/PIM, Baloo, KDE Wallet manager GUI,
+# giochi KDE, Elisa, KMail, Konqueror, browser snap.
+
+# Sessione e compositor
+plasma-desktop
+plasma-workspace
+kwin-wayland
+plasma-session-wayland
+xwayland
+sddm
+sddm-theme-breeze
+qt6-wayland
+xdg-desktop-portal-kde
+xdg-user-dirs
+polkit-kde-agent-1
+kde-cli-tools
+kwallet6
+libpam-kwallet5
+plasma-nm
+plasma-pa
+powerdevil
+kscreen
+bluedevil
+breeze
+breeze-gtk-theme
+kde-config-gtk-style
+plasma-widgets-addons
+
+# Audio
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+
+# Grafica (mesa) — i driver NVIDIA si installano dall'installer
+mesa-vulkan-drivers
+libgl1-mesa-dri
+intel-media-va-driver
+
+# App di base (sezione 4.0b)
+dolphin
+konsole
+systemsettings
+plasma-systemmonitor
+ksystemstats
+kdeconnect
+ark
+kate
+
+# Font
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-noto-mono
+
+# Flatpak (App Store)
+flatpak
+
+# Swap compresso in RAM (aiuta molto con 8 GB)
+systemd-zram-generator

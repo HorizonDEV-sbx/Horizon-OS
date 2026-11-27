@@ -4,9 +4,19 @@ in_chroot apt-get -y autoremove --purge
 in_chroot apt-get clean
 
 # Verifica che nessun pacchetto bloccato sia finito dentro
-for bad in snapd ubuntu-report popularity-contest apport whoopsie kerneloops; do
+for bad in snapd ubuntu-report popularity-contest apport whoopsie kerneloops pollinate; do
   in_chroot dpkg -s "$bad" >/dev/null 2>&1 && die "pacchetto bloccato presente: $bad"
 done
+
+# Verifica che tutti i pacchetti richiesti siano installati (es. dopo rimozioni a cascata)
+missing=""
+for p in $(read_list "$SRC/config/packages/base.list" "$SRC/config/packages/desktop.list"); do
+  in_chroot dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed" || missing+="$p "
+done
+[[ -z $missing ]] || die "pacchetti richiesti mancanti: $missing"
+
+# initramfs aggiornato con tema Plymouth e hook casper correnti
+in_chroot update-initramfs -u -k all
 
 in_chroot dpkg-query -W --showformat='${Package} ${Version}\n' > "$WORK/filesystem.manifest"
 chroot_umount

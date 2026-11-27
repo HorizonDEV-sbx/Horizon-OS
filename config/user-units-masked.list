@@ -1,0 +1,10 @@
+# Unità systemd *utente* di Plasma mascherate per tutti gli utenti (systemctl --global mask).
+# Proxy X11: avviano Xwayland al login anche senza app X11 (~90 MiB con Xwayland).
+# Effetto collaterale: le icone di sistema "XEmbed" di vecchie app X11/Wine non compaiono nel vassoio.
+plasma-xembedsniproxy.service
+plasma-gmenudbusmenuproxy.service
+# Accessibilità (tasti permanenti ecc.): si riattiva da Impostazioni → Accessibilità
+plasma-kaccess.service
+# Indicizzazione file (baloo è installato solo perché Dolphin ne dipende)
+kde-baloo.service
+plasma-baloorunner.service

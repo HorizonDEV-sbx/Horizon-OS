@@ -1,0 +1,9 @@
+# Unità systemd disattivate e mascherate (non servono su un PC desktop da gaming)
+ModemManager.service
+e2scrub_reap.service
+e2scrub_all.timer
+motd-news.timer
+man-db.timer
+apt-daily.timer
+fwupd-refresh.timer
+NetworkManager-wait-online.service

@@ -14,6 +14,14 @@ chroot_mount() {
   mountpoint -q "$CHROOT/proc"    || mount -t proc proc "$CHROOT/proc"
   mountpoint -q "$CHROOT/sys"     || mount -t sysfs sys "$CHROOT/sys"
   mountpoint -q "$CHROOT/run"     || mount -t tmpfs tmpfs "$CHROOT/run"
+  # DNS nel chroot: /etc/resolv.conf è un link a systemd-resolved (/run/systemd/resolve/...),
+  # quindi forniamo il resolv.conf del container dentro il tmpfs /run del chroot.
+  # Nessun servizio deve avviarsi durante la build (rimosso dallo stage 90)
+  printf '#!/bin/sh\nexit 101\n' > "$CHROOT/usr/sbin/policy-rc.d"; chmod +x "$CHROOT/usr/sbin/policy-rc.d"
+  mkdir -p "$CHROOT/run/systemd/resolve"
+  cp -L /etc/resolv.conf "$CHROOT/run/systemd/resolve/stub-resolv.conf"
+  [[ -e "$CHROOT/etc/resolv.conf" || -L "$CHROOT/etc/resolv.conf" ]] || \
+    ln -s ../run/systemd/resolve/stub-resolv.conf "$CHROOT/etc/resolv.conf"
 }
 
 chroot_umount() {

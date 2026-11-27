@@ -1,0 +1,24 @@
+# Horizon OS: file che dpkg non deve installare (anche negli aggiornamenti).
+# Documentazione (le licenze /usr/share/doc/*/copyright restano)
+path-exclude=/usr/share/doc/*
+path-include=/usr/share/doc/*/copyright
+path-exclude=/usr/share/doc-base/*
+path-exclude=/usr/share/lintian/*
+
+# Autostart non necessari (consumano RAM a ogni login)
+path-exclude=/etc/xdg/autostart/baloo_file.desktop
+path-exclude=/etc/xdg/autostart/org.kde.discover.notifier.desktop
+path-exclude=/etc/xdg/autostart/geoclue-demo-agent.desktop
+path-exclude=/etc/xdg/autostart/gmenudbusmenuproxy.desktop
+path-exclude=/etc/xdg/autostart/xembedsniproxy.desktop
+path-exclude=/etc/xdg/autostart/kaccess.desktop
+path-exclude=/etc/xdg/autostart/org.kde.plasma-welcome.desktop
+path-exclude=/etc/xdg/autostart/im-launch.desktop
+
+# Messaggi Ubuntu nella console (motd): aiuto, Ubuntu Pro/ESM, notizie, avanzamenti di versione
+path-exclude=/etc/update-motd.d/10-help-text
+path-exclude=/etc/update-motd.d/50-motd-news
+path-exclude=/etc/update-motd.d/88-esm-announce
+path-exclude=/etc/update-motd.d/91-contract-ua-esm-status
+path-exclude=/etc/update-motd.d/91-release-upgrade
+path-exclude=/etc/update-motd.d/95-hwe-eol

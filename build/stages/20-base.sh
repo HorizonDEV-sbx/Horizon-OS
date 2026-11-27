@@ -1,8 +1,6 @@
 # Stage 20: repository, blocklist, pacchetti base, identità del sistema
 chroot_mount
 
-# Niente avvio di servizi durante la build
-printf '#!/bin/sh\nexit 101\n' > "$CHROOT/usr/sbin/policy-rc.d"; chmod +x "$CHROOT/usr/sbin/policy-rc.d"
 
 # Repository Ubuntu (formato deb822)
 rm -f "$CHROOT/etc/apt/sources.list"

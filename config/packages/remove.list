@@ -1,0 +1,17 @@
+# Pacchetti da rimuovere se arrivano come dipendenza (bloat / telemetria).
+# baloo6 resta installato (Dolphin ne dipende) ma è disattivato: /etc/xdg/baloofilerc + niente autostart.
+akonadi-server
+plasma-discover
+plasma-welcome
+kde-config-telemetry
+drkonqi
+kwalletmanager
+modemmanager
+cups-daemon
+avahi-daemon
+whoopsie
+apport
+ubuntu-report
+popularity-contest
+snapd
+pollinate

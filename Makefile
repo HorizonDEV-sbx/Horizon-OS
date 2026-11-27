@@ -7,7 +7,7 @@ PLATFORM := linux/amd64
 RUN      := docker run --rm --privileged --platform $(PLATFORM) \
             -v "$(CURDIR)":/src -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: emulation firmware builder iso iso-clean stage shell test-uefi test-sb test-bios clean
+.PHONY: emulation firmware builder iso iso-clean stage shell test-uefi test-sb test-bios test-desktop test-splash clean
 
 HOST_ARCH := $(shell uname -m)
 
@@ -51,6 +51,12 @@ test-uefi:              ## avvio UEFI senza Secure Boot
 
 test-sb:                ## avvio UEFI con Secure Boot attivo (chiavi Microsoft)
 	python3 tests/qemu-boot.py --mode sb
+
+test-desktop:           ## UEFI + Plasma: misura RAM a riposo (obiettivo <= 700 MiB) e screenshot
+	python3 tests/qemu-boot.py --mode uefi --desktop
+
+test-splash:            ## screenshot di GRUB, Plymouth e desktop con la voce predefinita
+	python3 tests/qemu-boot.py --mode uefi --splash 150 --mem 8192
 
 test-bios:
 	python3 tests/qemu-boot.py --mode bios

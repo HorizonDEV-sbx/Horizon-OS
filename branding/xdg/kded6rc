@@ -1,0 +1,15 @@
+# Horizon OS: moduli kded6 non necessari (meno RAM in kded6, niente geolocalizzazione)
+[Module-donationmessage]
+autoload=false
+[Module-geotimezoned]
+autoload=false
+[Module-remotenotifier]
+autoload=false
+[Module-appmenu]
+autoload=false
+[Module-kameleon]
+autoload=false
+[Module-baloosearchmodule]
+autoload=false
+[Module-lookandfeelautoswitcher]
+autoload=false
