@@ -1,0 +1,4 @@
+out/
+tests/firmware/
+tests/runs/
+*.qcow2
