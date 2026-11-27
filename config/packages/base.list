@@ -1,0 +1,41 @@
+# Pacchetti base del sistema (live + installato). Uno per riga, # = commento.
+systemd-sysv
+systemd-resolved
+udev
+kmod
+dbus
+sudo
+locales
+tzdata
+keyboard-configuration
+console-setup
+ca-certificates
+gnupg
+curl
+less
+nano
+zstd
+iproute2
+iputils-ping
+network-manager
+pciutils
+usbutils
+
+# Kernel e firmware Ubuntu (non modificati)
+linux-generic
+linux-firmware
+intel-microcode
+amd64-microcode
+initramfs-tools
+
+# Live system
+casper
+
+# Bootloader firmati Ubuntu (servono all'installer per Secure Boot)
+shim-signed
+grub-efi-amd64-signed
+grub-efi-amd64-bin
+grub-pc-bin
+grub2-common
+efibootmgr
+mokutil

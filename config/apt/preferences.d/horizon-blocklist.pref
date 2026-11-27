@@ -1,0 +1,14 @@
+# Horizon OS: pacchetti che non devono MAI essere installati (snap, telemetria).
+# Pin-Priority negativa = APT si rifiuta di installarli anche come dipendenza.
+
+Package: snapd
+Pin: release a=*
+Pin-Priority: -10
+
+Package: ubuntu-report popularity-contest apport apport-gtk apport-kde apport-symptoms whoopsie kerneloops
+Pin: release a=*
+Pin-Priority: -10
+
+Package: ubuntu-advantage-desktop-daemon ubuntu-pro-client-l10n
+Pin: release a=*
+Pin-Priority: -10

@@ -1,0 +1,33 @@
+# Stage 90: pulizia del chroot e creazione del filesystem live (squashfs)
+chroot_mount
+in_chroot apt-get -y autoremove --purge
+in_chroot apt-get clean
+
+# Verifica che nessun pacchetto bloccato sia finito dentro
+for bad in snapd ubuntu-report popularity-contest apport whoopsie kerneloops; do
+  in_chroot dpkg -s "$bad" >/dev/null 2>&1 && die "pacchetto bloccato presente: $bad"
+done
+
+in_chroot dpkg-query -W --showformat='${Package} ${Version}\n' > "$WORK/filesystem.manifest"
+chroot_umount
+
+rm -f "$CHROOT/usr/sbin/policy-rc.d"
+rm -rf "$CHROOT"/tmp/* "$CHROOT"/var/tmp/* "$CHROOT"/var/lib/apt/lists/* \
+       "$CHROOT"/var/cache/apt/*.bin "$CHROOT"/root/.bash_history
+: > "$CHROOT/etc/machine-id"
+rm -f "$CHROOT/var/lib/dbus/machine-id"
+
+mkdir -p "$ISODIR/casper"
+KVER=$(ls "$CHROOT/boot" | sed -n 's/^vmlinuz-//p' | sort -V | tail -1)
+[[ -n $KVER ]] || die "nessun kernel trovato nel chroot"
+log "kernel: $KVER"
+cp "$CHROOT/boot/vmlinuz-$KVER"    "$ISODIR/casper/vmlinuz"
+cp "$CHROOT/boot/initrd.img-$KVER" "$ISODIR/casper/initrd"
+
+rm -f "$ISODIR/casper/filesystem.squashfs"
+mksquashfs "$CHROOT" "$ISODIR/casper/filesystem.squashfs" \
+  -noappend -comp zstd -Xcompression-level 19 -b 1M \
+  -e boot/vmlinuz-* -e boot/initrd.img-* -wildcards -quiet -progress
+du -sx --block-size=1 "$CHROOT" | cut -f1 > "$ISODIR/casper/filesystem.size"
+cp "$WORK/filesystem.manifest" "$ISODIR/casper/filesystem.manifest"
+log "squashfs: $(du -h "$ISODIR/casper/filesystem.squashfs" | cut -f1)"
