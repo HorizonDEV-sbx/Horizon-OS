@@ -167,7 +167,14 @@ def phase_install(mode, fw, r, e):
     r.sh("sudo cp /var/log/horizon-installer.log /root/.cache/calamares/session.log /tmp/ 2>/dev/null; true")
     log = r.sh("sudo tail -40 /var/log/horizon-installer.log", 120)
     open(os.path.join(r.out, "installer-tail.log"), "w").write(log)
-    r.click((960, 660), 5)  # "Riavvia ora" -> Calamares esce -> run-installer riavvia -> QEMU (-no-reboot) termina
+    r.click((960, 680), 15)  # "Riavvia ora" -> riavvio -> QEMU (-no-reboot) termina
+    try:
+        r.shot("dopo-riavvia")
+        diag = r.sh("pgrep -a calamares | cut -c1-60; sudo tail -15 /root/.cache/calamares/session.log | cut -c1-200", 120)
+        open(os.path.join(r.out, "dopo-riavvia.log"), "w").write(diag)
+        print("[test] dopo 'Riavvia ora':\n" + diag, flush=True)
+    except Exception as ex:  # la VM potrebbe essere già in riavvio
+        print(f"[test] VM non raggiungibile dopo il clic ({ex.__class__.__name__}): probabilmente in riavvio", flush=True)
     r.rebooted = wait_stopped(r.name, 600)
     print(f"[test] riavvio dopo 'Riavvia ora': {'sì' if r.rebooted else 'NO (VM fermata a mano)'}", flush=True)
     if not r.rebooted:

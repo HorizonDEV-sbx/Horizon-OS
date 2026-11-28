@@ -1,6 +1,6 @@
 /* Horizon OS — pagina finale dell'installer.
-   "Riavvia ora" chiude Calamares; run-installer riavvia nel sistema installato
-   (nel sistema live non c'è nient'altro da fare: niente "continua a usare il sistema live"). */
+   "Riavvia ora" riavvia nel sistema installato (config.doRestart → restartNowCommand); in caso di errore
+   chiude l'installer e run-installer spegne. Niente "continua a usare il sistema live": non esiste. */
 import io.calamares.core 1.0
 import io.calamares.ui 1.0
 
@@ -57,7 +57,7 @@ Rectangle {
                 color: restart.hovered ? "#d975f3" : "#cc4df0"
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
-            onClicked: ViewManager.quit()
+            onClicked: config.failed ? ViewManager.quit() : config.doRestart(true)
         }
     }
 
