@@ -36,23 +36,6 @@ Item {
         opacity: 0
         scale: 0.92
 
-        // Chiudi installer (= spegni: il supporto live serve solo a installare)
-        Rectangle {
-            id: closeDot
-            width: 46; height: 46; radius: 23
-            anchors.top: parent.top; anchors.right: parent.right
-            anchors.margins: 18
-            color: closeArea.containsMouse ? "#ff4d4d" : "#f2302f"
-            Behavior on color { ColorAnimation { duration: 150 } }
-            MouseArea {
-                id: closeArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: ViewManager.quit()
-            }
-        }
-
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 32

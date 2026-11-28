@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "Horizon",
+    "Name": "Horizon",
+    "Description": "Decorazione delle finestre di Horizon OS (pulsanti rosso, giallo e verde a sinistra)",
+    "Authors": [{"Name": "Horizon OS"}],
+    "License": "GPL",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "KWin/Aurorae",
+  "X-Plasma-API": "javascript"
+}

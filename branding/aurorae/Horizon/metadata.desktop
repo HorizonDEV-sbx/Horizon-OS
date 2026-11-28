@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Horizon
+Comment=Decorazione delle finestre di Horizon OS (pulsanti rosso, giallo e verde a sinistra)
+X-KDE-PluginInfo-Name=Horizon
+X-KDE-PluginInfo-Author=Horizon OS
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=GPL
+X-KDE-ServiceTypes=KWin/Aurorae
+X-Plasma-API=javascript

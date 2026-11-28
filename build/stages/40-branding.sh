@@ -89,6 +89,12 @@ cp "$WALLPAPER" "$WP/contents/images/${WW}x${WH}.$ext"
 cp "$WALLPAPER" "$WP/contents/screenshot.$ext"
 log "sfondo ${WW}x${WH}"
 
+# --- Decorazione delle finestre: pulsanti rosso/giallo/verde a sinistra (Aurorae) ---
+apt_install kwin-style-aurorae
+AU=$CHROOT/usr/share/aurorae/themes/Horizon
+rm -rf "$AU"; mkdir -p "$AU"
+install -m644 "$B"/aurorae/Horizon/* "$AU/"
+
 # --- Default di sistema (KDE, GTK, SDDM) ---
 mkdir -p "$CHROOT/etc/xdg" "$CHROOT/etc/gtk-3.0" "$CHROOT/etc/gtk-4.0"
 cp "$B"/xdg/* "$CHROOT/etc/xdg/"
@@ -104,7 +110,7 @@ in_chroot chown -R sddm:sddm /var/lib/sddm/.config 2>/dev/null || true
 chmod -R u=rwX,go=rX "$CHROOT/usr/share/wallpapers/Horizon" "$GT" "$PT" \
   "$CHROOT/usr/share/plasma/look-and-feel/org.horizon.desktop" "$CHROOT/usr/share/color-schemes/HorizonDark.colors" \
   "$ICONS/scalable/apps/horizon-logo.svg" "$ICONS/scalable/apps/horizon-start.svg"
-chmod 644 "$CHROOT"/etc/xdg/{kdeglobals,ksplashrc,kscreenlockerrc,plasmarc,kded6rc,baloofilerc} \
+chmod 644 "$CHROOT"/etc/xdg/{kdeglobals,ksplashrc,kscreenlockerrc,plasmarc,kded6rc,baloofilerc,kwinrc} \
   "$CHROOT/usr/share/sddm/themes/breeze/theme.conf.user" "$CHROOT"/etc/gtk-{3,4}.0/settings.ini
 
 # --- Console: niente riferimenti Ubuntu nel messaggio di login ---

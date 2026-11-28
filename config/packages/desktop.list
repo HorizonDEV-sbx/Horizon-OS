@@ -58,3 +58,5 @@ flatpak
 
 # Swap compresso in RAM (aiuta molto con 8 GB)
 systemd-zram-generator
+# decorazione delle finestre in stile macOS (tema Aurorae "Horizon")
+kwin-style-aurorae

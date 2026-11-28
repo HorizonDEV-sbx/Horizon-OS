@@ -15,8 +15,10 @@ name=default
 cursorTheme=breeze_cursors
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.breeze
-theme=Breeze
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__Horizon
+ButtonsOnLeft=XIA
+ButtonsOnRight=
 
 [KSplash]
 Theme=None

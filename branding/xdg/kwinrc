@@ -1,0 +1,6 @@
+[org.kde.kdecoration2]
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__Horizon
+ButtonsOnLeft=XIA
+ButtonsOnRight=
+BorderSize=Normal
