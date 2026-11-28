@@ -25,7 +25,7 @@ EXPECT = {  # pacchetti attesi per modalità
     "max": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gpu-viewer", "lact", "corectrl",
             "cpupower-gui", "goverlay", "claude-desktop"],
 }
-ALWAYS = ["dolphin", "konsole", "systemsettings", "plasma-systemmonitor", "kdeconnect", "flatpak"]
+ALWAYS = ["dolphin", "konsole", "systemsettings", "plasma-systemmonitor", "kdeconnect", "flatpak", "localsend"]
 NEVER = ["calamares", "casper", "snapd"]
 
 
@@ -168,7 +168,9 @@ def phase_install(mode, fw, r, e):
     log = r.sh("sudo tail -40 /var/log/horizon-installer.log", 120)
     open(os.path.join(r.out, "installer-tail.log"), "w").write(log)
     r.click((960, 660), 5)  # "Riavvia ora" -> Calamares esce -> run-installer riavvia -> QEMU (-no-reboot) termina
-    if not wait_stopped(r.name, 600):
+    r.rebooted = wait_stopped(r.name, 600)
+    print(f"[test] riavvio dopo 'Riavvia ora': {'sì' if r.rebooted else 'NO (VM fermata a mano)'}", flush=True)
+    if not r.rebooted:
         vm.cmd_stop(argparse.Namespace(name=r.name))
 
 
@@ -189,6 +191,8 @@ def phase_verify(mode, fw, r, e):
     res["failed_units"] = r.sh("systemctl --failed --no-legend | awk '{print $2}' | tr '\\n' ' '; true")
     res["firstboot"] = r.sh("cat /etc/horizon/firstboot-flatpaks.list 2>/dev/null | tr '\\n' ' '; systemctl is-enabled horizon-firstboot 2>&1")
     res["groups"] = r.sh("id")
+    res["menu_names"] = r.sh("grep -h '^Name=' /usr/local/share/applications/*.desktop | tr '\\n' ' '")
+    res["rebooted_by_installer"] = getattr(r, "rebooted", None)
     # RAM a riposo sul sistema installato (autologin attivato solo in autotest): 120 s dopo l'avvio di Plasma
     up = r.sh("for i in $(seq 1 600); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; pgrep -x plasmashell >/dev/null && echo up || echo down", 900)
     res["plasma"] = up
