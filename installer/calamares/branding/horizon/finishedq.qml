@@ -1,0 +1,69 @@
+/* Horizon OS — pagina finale dell'installer.
+   "Riavvia ora" chiude Calamares; run-installer riavvia nel sistema installato
+   (nel sistema live non c'è nient'altro da fare: niente "continua a usare il sistema live"). */
+import io.calamares.core 1.0
+import io.calamares.ui 1.0
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Rectangle {
+    id: page
+    color: "#120818"
+
+    function onActivate() { intro.restart() }
+    function onLeave() { }
+
+    ColumnLayout {
+        id: content
+        anchors.centerIn: parent
+        spacing: 22
+
+        Image {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 140; Layout.preferredHeight: 140
+            source: "file:/" + Branding.imagePath(Branding.ProductLogo)
+            sourceSize.width: 280; sourceSize.height: 280
+        }
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            text: config.failed ? qsTr("Installazione non riuscita") : qsTr("Installazione completata")
+            color: "#ffffff"; font.pixelSize: 36; font.bold: true
+        }
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.maximumWidth: 760
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: "#d9c6e4"; font.pixelSize: 17
+            text: config.failed
+                  ? (config.failureMessage + "\n" + config.failureDetails)
+                  : qsTr("%1 è pronto. Rimuovi il supporto di installazione quando il PC si spegne e si riavvia.")
+                      .arg(Branding.string(Branding.ProductName))
+        }
+        Button {
+            id: restart
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 260; Layout.preferredHeight: 64
+            hoverEnabled: true
+            contentItem: Text {
+                text: config.failed ? qsTr("Spegni") : qsTr("Riavvia ora")
+                color: "#ffffff"; font.pixelSize: 22; font.bold: true
+                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                radius: height / 2
+                color: restart.hovered ? "#d975f3" : "#cc4df0"
+                Behavior on color { ColorAnimation { duration: 150 } }
+            }
+            onClicked: ViewManager.quit()
+        }
+    }
+
+    ParallelAnimation {
+        id: intro
+        NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: 600 }
+        NumberAnimation { target: content; property: "scale"; from: 0.94; to: 1; duration: 700; easing.type: Easing.OutBack }
+    }
+}

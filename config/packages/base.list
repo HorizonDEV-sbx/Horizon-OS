@@ -20,6 +20,9 @@ iputils-ping
 network-manager
 pciutils
 usbutils
+# nomi dei dispositivi per lspci/lsusb (selettore GPU, Specsheet)
+pci.ids
+usb.ids
 
 # Kernel e firmware Ubuntu (non modificati)
 linux-generic

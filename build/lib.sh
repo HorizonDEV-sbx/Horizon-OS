@@ -37,4 +37,8 @@ in_chroot() {
     "$@"
 }
 
-apt_install() { in_chroot apt-get install -y --no-install-recommends "$@"; }
+apt_install() {
+  # Le liste APT vengono cancellate dallo stage 90: riaggiornale se uno stage gira da solo
+  compgen -G "$CHROOT/var/lib/apt/lists/*_Packages" >/dev/null || in_chroot apt-get update
+  in_chroot apt-get install -y --no-install-recommends "$@"
+}

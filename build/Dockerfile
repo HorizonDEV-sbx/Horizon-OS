@@ -5,7 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN sed -i 's/^Components: main$/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      debootstrap ca-certificates gnupg \
+      debootstrap ca-certificates gnupg curl \
       squashfs-tools xorriso mtools dosfstools \
       grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed \
       ovmf rsync zstd file \

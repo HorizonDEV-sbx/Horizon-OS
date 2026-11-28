@@ -1,0 +1,4 @@
+# Horizon OS: tutte le interfacce sono gestite da NetworkManager (come Ubuntu Desktop)
+network:
+  version: 2
+  renderer: NetworkManager

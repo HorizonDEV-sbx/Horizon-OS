@@ -1,0 +1,10 @@
+# Tipica (in aggiunta a Essential: driver + Opera GX)
+steam-installer
+gamemode
+mangohud
+gamescope
+gpu-viewer
+nvtop
+lutris
+mesa-vulkan-drivers:i386
+libgl1-mesa-dri:i386

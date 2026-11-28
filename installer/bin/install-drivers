@@ -1,0 +1,41 @@
+#!/bin/bash
+# Driver grafici: nvidia | mesa | auto
+source /usr/lib/horizon/installer/common.sh
+CHOICE=${2:-mesa}
+prep_root
+log "driver scelti: $CHOICE"
+
+case $CHOICE in
+  mesa)
+    log "Mesa (Intel/AMD) già incluso nel sistema: nessun download"
+    ;;
+  nvidia|auto)
+    apt_retry update
+    devices=$(inroot ubuntu-drivers devices 2>/dev/null || true)
+    echo "$devices" >> "$LOG"
+    if [[ $CHOICE == nvidia ]]; then
+      drv=$(echo "$devices" | awk '/driver *:.*nvidia-driver-[0-9]+-open/ && /recommended/ {print $3; exit}')
+      [[ -z $drv ]] && drv=$(echo "$devices" | awk '/driver *:.*nvidia-driver-[0-9]+-open/ {print $3}' | sort -V | tail -1)
+      if [[ -z $drv ]]; then
+        log "nessuna GPU NVIDIA supportata rilevata: salto i driver NVIDIA"
+        exit 0
+      fi
+      ver=${drv//[!0-9]/}
+      log "installo $drv con moduli precompilati firmati (linux-modules-nvidia-$ver-open-generic)"
+      apt_install "$drv" "linux-modules-nvidia-$ver-open-generic" || apt_install "$drv"
+    else
+      log "ubuntu-drivers install (driver consigliati per questo hardware)"
+      apt_retry install -y ubuntu-drivers-common >/dev/null 2>&1 || true
+      inroot ubuntu-drivers install >>"$LOG" 2>&1 || log "ubuntu-drivers non ha installato nulla"
+    fi
+    # Secure Boot: con DKMS servirebbe registrare una chiave MOK (i moduli precompilati sono già firmati)
+    if inroot dpkg -l 2>/dev/null | grep -qE '^ii +nvidia-dkms-'; then
+      if mokutil --sb-state 2>/dev/null | grep -q enabled; then
+        log "ATTENZIONE: driver NVIDIA via DKMS con Secure Boot attivo: serve la registrazione MOK"
+        mkdir -p "$ROOT/var/lib/horizon"; touch "$ROOT/var/lib/horizon/mok-needed"
+      fi
+    fi
+    ;;
+  *) die "scelta driver sconosciuta: $CHOICE" ;;
+esac
+echo "$CHOICE" > "$ROOT/etc/horizon-gpu-choice"

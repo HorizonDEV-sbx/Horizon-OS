@@ -1,0 +1,5 @@
+# MAX (in aggiunta alla Tipica). LACT e Claude Desktop sono gestiti a parte (deb verificato / repo ufficiale).
+corectrl
+cpupower-gui
+goverlay
+linux-tools-generic

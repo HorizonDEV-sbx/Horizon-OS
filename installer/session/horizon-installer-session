@@ -1,0 +1,4 @@
+#!/bin/sh
+# Sessione dell'installer: solo KWin + Calamares a schermo intero
+exec dbus-run-session -- kwin_wayland --xwayland --no-lockscreen --no-global-shortcuts \
+  --exit-with-session=/usr/lib/horizon/installer/run-installer

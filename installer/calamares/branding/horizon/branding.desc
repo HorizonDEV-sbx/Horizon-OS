@@ -1,0 +1,48 @@
+# Horizon OS — branding di Calamares
+---
+componentName:  horizon
+
+welcomeStyleCalamares:   false
+welcomeExpandingLogo:    true
+
+# A schermo intero: l'installer è l'unica cosa nella sessione live (nessuna modalità "Prova")
+windowExpanding:    fullscreen
+windowSize:         1280px,800px
+windowPlacement:    center
+
+# Barra dei passaggi in alto e navigazione in basso, entrambe in QML (animate)
+sidebar:    qml,top
+navigation: qml,bottom
+
+strings:
+    productName:         "Horizon OS"
+    shortProductName:    "Horizon"
+    version:             "0.1.0"
+    shortVersion:        "0.1"
+    versionedName:       "Horizon OS 0.1.0"
+    shortVersionedName:  "Horizon 0.1"
+    bootloaderEntryName: "Horizon OS"
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+    donateUrl:           ""
+
+images:
+    productIcon:      "logo.png"
+    productLogo:      "logo.png"
+    productWelcome:   "wallpaper.jpg"
+
+style:
+    SidebarBackground:        "#160c1e"
+    SidebarText:              "#cbb7d6"
+    SidebarTextCurrent:       "#ffffff"
+    SidebarBackgroundCurrent: "#cc4df0"
+
+slideshow:    "show.qml"
+slideshowAPI: 2
+
+uploadServer:
+    type:      "none"
+    url:       ""
+    sizeLimit: -1

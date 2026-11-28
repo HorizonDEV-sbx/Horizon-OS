@@ -1,0 +1,84 @@
+#!/bin/bash
+# Software per tipo di installazione: essential | typical | max
+source /usr/lib/horizon/installer/common.sh
+MODE=${2:-typical}
+P=$HZ/profiles
+prep_root
+log "tipo di installazione: $MODE"
+apt_retry update
+
+# --- Opera GX (tutte le modalità): repository ufficiale Opera, browser predefinito ---
+fetch "$OPERA_KEY_URL" /tmp/opera.key
+gpg --dearmor < /tmp/opera.key > "$ROOT/usr/share/keyrings/opera-archive.gpg"
+echo "$OPERA_REPO" > "$ROOT/etc/apt/sources.list.d/opera-stable.list"
+echo "opera-gx-stable opera-gx-stable/add-deb-source boolean false" | inroot debconf-set-selections
+apt_retry update
+apt_install opera-gx-stable || die "installazione di Opera GX fallita"
+# Il pacchetto Opera può aggiungere il proprio file del repository: ne teniamo uno solo
+mapfile -t opera_lists < <(grep -l "deb.opera.com" "$ROOT"/etc/apt/sources.list.d/*.list 2>/dev/null || true)
+if (( ${#opera_lists[@]} > 1 )); then rm -f "$ROOT/etc/apt/sources.list.d/opera-stable.list"; fi
+
+browser_desktop=$(inroot dpkg -L opera-gx-stable | grep -E '^/usr/share/applications/.*\.desktop$' | head -1 | xargs -r basename)
+if [[ -n $browser_desktop ]]; then
+  log "browser predefinito: $browser_desktop"
+  mkdir -p "$ROOT/etc/xdg"
+  cat > "$ROOT/etc/xdg/mimeapps.list" <<MIME
+[Default Applications]
+x-scheme-handler/http=$browser_desktop
+x-scheme-handler/https=$browser_desktop
+text/html=$browser_desktop
+application/xhtml+xml=$browser_desktop
+MIME
+  bin=$(inroot dpkg -L opera-gx-stable | grep -E '^/usr/bin/' | head -1)
+  [[ -n $bin ]] && inroot update-alternatives --set x-www-browser "$bin" 2>/dev/null || true
+  echo "$browser_desktop" > "$ROOT/etc/horizon-browser"
+fi
+
+flatpaks=()
+if [[ $MODE == typical || $MODE == max ]]; then
+  # Steam: la licenza di Steam viene mostrata e accettata al primo avvio del client
+  echo "steam steam/question select I AGREE" | inroot debconf-set-selections
+  echo "steam steam/license note ''"         | inroot debconf-set-selections
+  mapfile -t pk < <(read_list "$P/typical.apt")
+  apt_install "${pk[@]}" || die "installazione dei pacchetti della Tipica fallita"
+  # Librerie NVIDIA a 32 bit per Steam/Proton
+  nv=$(inroot dpkg-query -W -f='${Package}\n' 'libnvidia-gl-*' 2>/dev/null | grep -v ':i386' | head -1 || true)
+  [[ -n $nv ]] && apt_install "$nv:i386" || true
+  inroot usermod -aG gamemode "$(ls "$ROOT/home" | head -1)" 2>/dev/null || true
+  mapfile -t -O "${#flatpaks[@]}" flatpaks < <(read_list "$P/typical.flatpak")
+fi
+
+if [[ $MODE == max ]]; then
+  mapfile -t pk < <(read_list "$P/max.apt")
+  apt_install "${pk[@]}" || die "installazione dei pacchetti MAX fallita"
+  # cpupower-gui applica il profilo all'avvio: senza driver cpufreq (es. VM) non ha senso avviarlo
+  mkdir -p "$ROOT/etc/systemd/system/cpupower-gui.service.d"
+  printf '[Unit]\nConditionPathExists=/sys/devices/system/cpu/cpu0/cpufreq\n' \
+    > "$ROOT/etc/systemd/system/cpupower-gui.service.d/10-horizon.conf"
+  # LACT (deb ufficiale, sha256 verificato)
+  fetch "$LACT_URL" "$ROOT/tmp/lact.deb"
+  echo "$LACT_SHA256  $ROOT/tmp/lact.deb" | sha256sum -c - >>"$LOG" || die "sha256 di LACT non valido"
+  apt_install /tmp/lact.deb || die "installazione di LACT fallita"
+  rm -f "$ROOT/tmp/lact.deb"
+  inroot systemctl enable lactd >>"$LOG" 2>&1 || true
+  # Claude Desktop (repository ufficiale Anthropic, impronta della chiave verificata)
+  fetch "$CLAUDE_KEY_URL" "$ROOT/usr/share/keyrings/claude-desktop-archive-keyring.asc"
+  fpr=$(gpg --show-keys --with-colons "$ROOT/usr/share/keyrings/claude-desktop-archive-keyring.asc" | awk -F: '/^fpr/{print $10; exit}')
+  [[ $fpr == "$CLAUDE_KEY_FPR" ]] || die "impronta della chiave Claude Desktop inattesa: $fpr"
+  echo "$CLAUDE_REPO" > "$ROOT/etc/apt/sources.list.d/claude-desktop.list"
+  apt_retry update
+  apt_install claude-desktop || die "installazione di Claude Desktop fallita"
+  mapfile -t -O "${#flatpaks[@]}" flatpaks < <(read_list "$P/max.flatpak")
+fi
+
+# Flatpak: installati al primo avvio con rete (più robusto che nel chroot dell'installer)
+if (( ${#flatpaks[@]} )); then
+  mkdir -p "$ROOT/etc/horizon"
+  printf '%s\n' "${flatpaks[@]}" > "$ROOT/etc/horizon/firstboot-flatpaks.list"
+  inroot systemctl enable horizon-firstboot.service >>"$LOG" 2>&1
+  log "flatpak al primo avvio: ${flatpaks[*]}"
+fi
+
+mkdir -p "$ROOT/etc/horizon"
+echo "$MODE" > "$ROOT/etc/horizon/install-type"
+log "profilo $MODE installato"

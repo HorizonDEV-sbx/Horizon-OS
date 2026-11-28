@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Installazione automatica di Horizon OS in QEMU tramite la vera interfaccia di Calamares,
+poi avvio del sistema installato e verifiche.
+
+  python3 tests/install-test.py essential|typical|max [--mode uefi|sb] [--phase all|install|verify]
+
+Le coordinate dei clic si riferiscono allo schermo 1920x1080 (vedi tests/vm.py).
+Credenziali di test: tests/fixtures/autotest.env. Screenshot e risultati: tests/runs/install-<modalità>/
+"""
+import argparse, json, os, re, subprocess, sys, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+import vm  # noqa: E402
+
+NEXT = (1825, 1048)
+START = (960, 603)
+FIELDS = {"fullname": (105, 119), "user": (105, 190), "pw1": (105, 332), "pw2": (310, 332)}
+MODECARD = {"essential": (553, 440), "typical": (960, 440), "max": (1366, 440)}  # centro delle card
+GPU_MESA = (960, 420)
+
+EXPECT = {  # pacchetti attesi per modalità
+    "essential": ["opera-gx-stable"],
+    "typical": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gamescope", "gpu-viewer", "nvtop", "lutris"],
+    "max": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gpu-viewer", "lact", "corectrl",
+            "cpupower-gui", "goverlay", "claude-desktop"],
+}
+ALWAYS = ["dolphin", "konsole", "systemsettings", "plasma-systemmonitor", "kdeconnect", "flatpak"]
+NEVER = ["calamares", "casper", "snapd"]
+
+
+def env():
+    vals = {}
+    for line in open(os.path.join(ROOT, "tests", "fixtures", "autotest.env")):
+        m = re.match(r'(\w+)="(.*)"', line.strip())
+        if m:
+            vals[m.group(1)] = m.group(2)
+    return vals
+
+
+class Run:
+    def __init__(self, name, outdir):
+        self.name, self.out, self.n = name, outdir, 0
+        os.makedirs(outdir, exist_ok=True)
+
+    def st(self):
+        return vm.load(self.name)
+
+    def q(self):
+        vm.load_state_for_q.state = self.st()
+        return vm.qmp(self.name)
+
+    def shot(self, label):
+        self.n += 1
+        p = os.path.join(self.out, f"{self.n:02d}-{label}.png")
+        vm.screenshot(self.q(), p)
+        print(f"[test] screenshot {p}", flush=True)
+        return p
+
+    def click(self, xy, wait=8):
+        vm.click(self.q(), *xy); time.sleep(wait)
+
+    def key(self, *keys):
+        q = self.q()
+        for k in keys:
+            vm.send_keys(q, k.split("-"))
+
+    def fill(self, field, text):
+        q = self.q()
+        vm.click(q, *FIELDS[field])
+        vm.send_keys(q, ["end"])
+        for _ in range(30):
+            vm.send_keys(q, ["backspace"])
+        vm.type_text(q, text)
+
+    def sh(self, cmd, timeout=600):
+        st = self.st()
+        tag = f"HZ{int(time.time() * 1000) % 10**8}"
+        n = len(vm.serial_log(st))
+        vm.serial_send(st, f"echo {tag}B; {cmd}; echo {tag}E\r", 0.005)
+        return vm.wait_serial(st, rf"(?s)\n{tag}B\n(.*?){tag}E", timeout, n).group(1).strip()
+
+    def login(self, user, password=""):
+        st = self.st()
+        n = len(vm.serial_log(st))
+        vm.serial_send(st, "\r")
+        vm.wait_serial(st, r"login: *$", 300, max(0, n - 200))
+        vm.serial_send(st, user + "\r"); time.sleep(3)
+        if "assword" in vm.serial_log(st)[-200:]:
+            vm.serial_send(st, password + "\r")
+        vm.wait_serial(st, r"\$ *$", 180, n)
+
+
+MEM = 8192
+
+
+def start(name, **kw):
+    a = argparse.Namespace(name=name, iso=None, disk="40G", disk_file=None, new_disk=False, mode="uefi",
+                           mem=MEM, autotest=True, diag=False, boot="cdrom", keep_vars=False, keep_log=False)
+    for k, v in kw.items():
+        setattr(a, k, v)
+    vm.cmd_start(a)
+
+
+def wait_stopped(name, timeout):
+    st = vm.load(name)
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            os.kill(int(open(st["pidfile"]).read()), 0)
+        except (ProcessLookupError, FileNotFoundError, ValueError):
+            return True
+        time.sleep(5)
+    return False
+
+
+def phase_install(mode, fw, r, e):
+    iso = sorted(f for f in os.listdir(os.path.join(ROOT, "out")) if f.endswith(".iso"))[-1]
+    start(r.name, iso=os.path.join(ROOT, "out", iso), new_disk=True, diag=True, mode=fw)
+    r.login("horizon")
+    print("[test] live: login seriale ok", flush=True)
+    r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
+    r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
+    time.sleep(45)  # Calamares ricontrolla i requisiti (rete) ogni 5 s
+    r.shot("benvenuto")
+    r.click(START, 12); r.shot("posizione")
+    r.click(NEXT, 10); r.shot("tastiera")
+    r.click(NEXT, 15); r.shot("partizioni")
+    r.click(NEXT, 12)
+    r.fill("fullname", e["TEST_FULLNAME"]); r.fill("user", e["TEST_USER"])
+    r.fill("pw1", e["TEST_PASSWORD"]); r.fill("pw2", e["TEST_PASSWORD"])
+    time.sleep(4); r.shot("utenti")
+    r.click(NEXT, 12)
+    r.click(GPU_MESA, 3); r.shot("driver")          # Intel/AMD (Mesa) in VM
+    r.click(NEXT, 12)
+    r.click(MODECARD[mode], 3); r.shot("tipo")
+    r.click(NEXT, 15); r.shot("riepilogo")
+    summary = r.sh("sudo grep -E 'Erase|mountPoint|\"/\"' /root/.cache/calamares/session.log | tail -5 || true", 120)
+    print("[test] riepilogo partizioni:", summary.replace("\n", " | ")[:400], flush=True)
+    r.click(NEXT, 6); r.shot("conferma")
+    # Dialogo "Installare ora?": il pulsante di conferma è a sinistra del centro
+    r.key("ret"); time.sleep(20); r.shot("installazione")
+    t0 = time.time()
+    while True:
+        try:
+            done = r.sh("test -e /run/horizon-install-done && echo DONE || "
+                        "(sudo grep -q 'Installation failed' /root/.cache/calamares/session.log && echo FAILED) || "
+                        "(pgrep -x calamares >/dev/null && echo RUN || echo DEAD)", 180)
+        except TimeoutError:
+            print("[test] console seriale lenta, riprovo", flush=True); time.sleep(30); continue
+        if done.endswith("DONE"):
+            break
+        if done.endswith("FAILED"):
+            r.shot("errore")
+            err = r.sh("sudo grep -A3 'Installation failed' /root/.cache/calamares/session.log | cut -c1-300; sudo tail -20 /var/log/horizon-installer.log", 120)
+            open(os.path.join(r.out, "errore.log"), "w").write(err)
+            raise RuntimeError("installazione fallita:\n" + err)
+        if done.endswith("DEAD"):
+            raise RuntimeError("Calamares terminato senza completare l'installazione")
+        if time.time() - t0 > 3 * 3600:
+            raise TimeoutError("installazione oltre 3 ore")
+        if int(time.time() - t0) % 600 < 60:
+            r.shot("progresso")
+        time.sleep(60)
+    print(f"[test] installazione completata in {int(time.time() - t0)} s", flush=True)
+    time.sleep(10); r.shot("fine")
+    r.sh("sudo cp /var/log/horizon-installer.log /root/.cache/calamares/session.log /tmp/ 2>/dev/null; true")
+    log = r.sh("sudo tail -40 /var/log/horizon-installer.log", 120)
+    open(os.path.join(r.out, "installer-tail.log"), "w").write(log)
+    r.click((960, 660), 5)  # "Riavvia ora" -> Calamares esce -> run-installer riavvia -> QEMU (-no-reboot) termina
+    if not wait_stopped(r.name, 600):
+        vm.cmd_stop(argparse.Namespace(name=r.name))
+
+
+def phase_verify(mode, fw, r, e):
+    start(r.name, boot="disk", keep_vars=True, mode=fw)
+    r.login(e["TEST_USER"], e["TEST_PASSWORD"])
+    res = {"mode": mode, "firmware": fw}
+    res["os"] = r.sh("grep PRETTY /etc/os-release")
+    res["secure_boot"] = r.sh("mokutil --sb-state 2>&1")
+    res["install_type"] = r.sh("cat /etc/horizon/install-type")
+    res["browser"] = r.sh("cat /etc/horizon-browser 2>/dev/null; xdg-settings get default-web-browser 2>/dev/null; true")
+    res["efi_entries"] = r.sh("efibootmgr 2>/dev/null | grep -iE 'horizon|ubuntu' | cut -c1-60; ls /boot/efi/EFI/*/ 2>/dev/null | tr '\\n' ' '")
+    pk = EXPECT[mode] + ALWAYS
+    status = r.sh("for p in " + " ".join(pk + NEVER) + "; do printf '%s=' $p; dpkg-query -W -f='${db:Status-Status}' $p 2>/dev/null || printf none; echo; done")
+    st = dict(l.split("=", 1) for l in status.splitlines() if "=" in l)
+    res["missing"] = [p for p in pk if st.get(p) != "installed"]
+    res["unwanted_present"] = [p for p in NEVER if st.get(p) == "installed"]
+    res["failed_units"] = r.sh("systemctl --failed --no-legend | awk '{print $2}' | tr '\\n' ' '; true")
+    res["firstboot"] = r.sh("cat /etc/horizon/firstboot-flatpaks.list 2>/dev/null | tr '\\n' ' '; systemctl is-enabled horizon-firstboot 2>&1")
+    res["groups"] = r.sh("id")
+    # RAM a riposo sul sistema installato (autologin attivato solo in autotest): 120 s dopo l'avvio di Plasma
+    up = r.sh("for i in $(seq 1 600); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; pgrep -x plasmashell >/dev/null && echo up || echo down", 900)
+    res["plasma"] = up
+    if up.endswith("up"):
+        time.sleep(120)
+        res["ram"] = r.sh("awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}/Shmem:/{s=$2}/SwapTotal/{st=$2}/SwapFree/{sf=$2}"
+                          "END{printf \"used=%d MiB shmem=%d MiB swap_used=%d MiB\", (t-a)/1024, s/1024, (st-sf)/1024}' /proc/meminfo")
+        res["top_uss"] = r.sh("for f in /proc/[0-9]*/smaps_rollup; do awk -v c=\"$(cat ${f%/*}/comm 2>/dev/null)\" "
+                              "'/^Private_Clean:/{u+=$2}/^Private_Dirty:/{u+=$2}END{if(u>0)printf \"%d %s\\n\",u/1024,c}' $f 2>/dev/null; "
+                              "done | sort -rn | head -12 | tr '\\n' ';'")
+    print(json.dumps(res, indent=2, ensure_ascii=False), flush=True)
+    json.dump(res, open(os.path.join(r.out, "verify.json"), "w"), indent=2, ensure_ascii=False)
+    r.shot("desktop-installato")
+    ok = not res["missing"] and not res["unwanted_present"] and res["install_type"] == mode
+    print("ESITO:", "OK" if ok else "FALLITO", flush=True)
+    return ok
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", choices=list(EXPECT))
+    ap.add_argument("--fw", default="uefi", choices=["uefi", "sb"])
+    ap.add_argument("--phase", default="all", choices=["all", "install", "verify"])
+    ap.add_argument("--mem", type=int, default=8192, help="RAM della VM in MiB")
+    a = ap.parse_args()
+    global MEM
+    MEM = a.mem
+    e = env()
+    r = Run(f"inst-{a.mode}", os.path.join(vm.RUNS, f"install-{a.mode}"))
+    if a.phase in ("all", "install"):
+        phase_install(a.mode, a.fw, r, e)
+    if a.phase in ("all", "verify"):
+        ok = phase_verify(a.mode, a.fw, r, e)
+        vm.cmd_stop(argparse.Namespace(name=r.name))
+        sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

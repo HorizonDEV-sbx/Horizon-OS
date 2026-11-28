@@ -1,0 +1,30 @@
+#!/bin/bash
+# UEFI: verifica la catena Secure Boot installata dal modulo bootloader e rinomina la voce di avvio.
+# Il grub-install di Ubuntu usa già --uefi-secure-boot e la copia "extra removable" per default:
+#   EFI/ubuntu/{shimx64,grubx64,mmx64}.efi + BOOTX64.CSV   e   EFI/BOOT/{BOOTX64,fbx64,mmx64}.efi
+# (BOOTX64.EFI è lo shim; fbx64 ricrea la voce NVRAM dal CSV se il firmware l'ha persa).
+source /usr/lib/horizon/installer/common.sh
+[[ -d /sys/firmware/efi ]] || { log "BIOS: niente da fare"; touch /run/horizon-install-done; exit 0; }
+
+E=$ROOT/boot/efi/EFI
+for f in ubuntu/shimx64.efi ubuntu/grubx64.efi ubuntu/BOOTX64.CSV BOOT/BOOTX64.EFI BOOT/fbx64.efi; do
+  [[ -f $E/$f ]] || die "manca $f nella partizione EFI"
+done
+log "catena Secure Boot installata: $(ls "$E/ubuntu" | tr '\n' ' ')"
+
+# Voce NVRAM "Horizon OS" (di norma la crea già il modulo bootloader; altrimenti rinomina "ubuntu")
+esp=$(findmnt -no SOURCE "$ROOT/boot/efi" || true)
+if efibootmgr | grep -q ' Horizon OS'; then
+  log "voce di avvio 'Horizon OS' presente"
+elif [[ -n $esp ]]; then
+  disk=/dev/$(lsblk -no PKNAME "$esp" | head -1)
+  part=$(cat "/sys/class/block/$(basename "$esp")/partition" 2>/dev/null || true)
+  if [[ -n $part ]] && efibootmgr -c -d "$disk" -p "$part" -L "Horizon OS" -l '\EFI\ubuntu\shimx64.efi' >>"$LOG" 2>&1; then
+    for n in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? +ubuntu([[:space:]].*)?$/\1/p'); do
+      efibootmgr -b "$n" -B >>"$LOG" 2>&1 || true
+    done
+    log "voce di avvio 'Horizon OS' creata"
+  fi
+fi
+cp "$LOG" "$ROOT/var/log/horizon/installer.log" 2>/dev/null || true
+touch /run/horizon-install-done

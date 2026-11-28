@@ -1,0 +1,13 @@
+[Unit]
+Description=Horizon OS: installazione dei Flatpak scelti nell'installer
+After=network.target NetworkManager.service
+ConditionPathExists=/etc/horizon/firstboot-flatpaks.list
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/horizon/firstboot
+Nice=10
+TimeoutStartSec=1h
+
+[Install]
+WantedBy=multi-user.target

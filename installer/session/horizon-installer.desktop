@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Horizon OS Installer
+Comment=Installazione di Horizon OS
+Exec=/usr/lib/horizon/installer/horizon-installer-session
+DesktopNames=KDE

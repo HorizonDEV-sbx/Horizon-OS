@@ -1,0 +1,24 @@
+#!/bin/bash
+# Rileva le GPU e prepara la pagina "Driver grafici" dell'installer
+out=${1:-/etc/calamares/branding/horizon/gpu-detected.js}
+rec=mesa
+names=()
+while IFS= read -r line; do
+  [[ $line == *"[10de:"* ]] && rec=nvidia
+  # "NVIDIA Corporation AD104 [GeForce RTX 4070] [10de:2786]" -> nome leggibile; se sconosciuta mostra gli ID
+  desc=$(echo "$line" | sed -E 's/^[^ ]+ [^:]+: //; s/ \(rev [0-9a-f]+\)$//')
+  ids=$(echo "$desc" | grep -oE '\[[0-9a-f]{4}:[0-9a-f]{4}\]$')
+  name=$(echo "$desc" | sed -E 's/ *\[[0-9a-f]{4}:[0-9a-f]{4}\]$//; s/ Corporation//; s/^Device$//')
+  [[ -z $name ]] && name="GPU sconosciuta ${ids}"
+  names+=("$name")
+done < <(${LSPCI_CMD:-lspci -nn} 2>/dev/null | grep -E 'VGA compatible|3D controller|Display controller')
+summary=$(printf '%s + ' "${names[@]}"); summary=${summary% + }
+[[ -z $summary ]] && summary="nessuna GPU rilevata"
+summary=${summary//\"/}
+cat > "$out" <<JS
+// Generato da detect-gpu
+.pragma library
+var summary = "$summary"
+var recommended = "$rec"
+JS
+echo "GPU: $summary -> $rec"

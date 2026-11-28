@@ -36,8 +36,7 @@ cp "$CHROOT/boot/initrd.img-$KVER" "$ISODIR/casper/initrd"
 
 rm -f "$ISODIR/casper/filesystem.squashfs"
 mksquashfs "$CHROOT" "$ISODIR/casper/filesystem.squashfs" \
-  -noappend -comp zstd -Xcompression-level 19 -b 1M \
-  -e boot/vmlinuz-* -e boot/initrd.img-* -wildcards -quiet -progress
+  -noappend -comp zstd -Xcompression-level 19 -b 1M -quiet -progress
 du -sx --block-size=1 "$CHROOT" | cut -f1 > "$ISODIR/casper/filesystem.size"
 cp "$WORK/filesystem.manifest" "$ISODIR/casper/filesystem.manifest"
 log "squashfs: $(du -h "$ISODIR/casper/filesystem.squashfs" | cut -f1)"

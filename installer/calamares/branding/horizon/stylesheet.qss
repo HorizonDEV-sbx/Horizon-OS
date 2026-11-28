@@ -1,0 +1,24 @@
+/* Horizon OS — stile delle pagine widget di Calamares (lingua, tastiera, disco, utente, riepilogo) */
+#mainApp { background-color: #120818; }
+
+QWidget { color: #f3eaf7; font-size: 11pt; }
+
+QPushButton {
+    background-color: #2a1938; border: 1px solid #4a2f59; border-radius: 14px;
+    padding: 6px 18px; color: #ffffff;
+}
+QPushButton:hover   { background-color: #3a2448; }
+QPushButton:pressed { background-color: #cc4df0; }
+
+QRadioButton::indicator:checked, QCheckBox::indicator:checked { background-color: #cc4df0; border-radius: 6px; }
+
+QLineEdit, QComboBox, QListView, QTreeView, QTableView, QPlainTextEdit, QTextBrowser {
+    background-color: #1c1026; border: 1px solid #4a2f59; border-radius: 10px;
+    padding: 4px 8px; selection-background-color: #cc4df0; selection-color: #ffffff;
+}
+QLineEdit:focus, QComboBox:focus { border: 1px solid #cc4df0; }
+
+QProgressBar {
+    background-color: #2a1938; border: none; border-radius: 6px; height: 12px; text-align: center; color: #ffffff;
+}
+QProgressBar::chunk { background-color: #cc4df0; border-radius: 6px; }

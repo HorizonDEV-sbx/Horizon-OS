@@ -1,0 +1,101 @@
+/* Horizon OS — scelta del tipo di installazione (packagechooserq@installtype).
+   Scrive config.packageChoice = essential | typical | max  →  GlobalStorage "packagechooser_installtype" */
+import io.calamares.core 1.0
+import io.calamares.ui 1.0
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Rectangle {
+    id: page
+    color: "#120818"
+
+    function onActivate() {
+        if (config.packageChoice === "") config.packageChoice = "typical"
+        page.forceActiveFocus()   // i tasti 1/2/3 funzionano senza dover cliccare prima
+        for (var i = 0; i < cards.count; i++) cards.itemAt(i).enter()
+        header.opacity = 0; headerAnim.restart()
+    }
+    function onLeave() { }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 40
+        spacing: 26
+
+        Column {
+            id: header
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 6
+            NumberAnimation on opacity { id: headerAnim; from: 0; to: 1; duration: 500; running: false }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Scegli il tipo di installazione")
+                color: "#ffffff"; font.pixelSize: 32; font.bold: true
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Potrai aggiungere o togliere programmi in qualsiasi momento dall'App Store.")
+                color: "#cbb7d6"; font.pixelSize: 15
+            }
+        }
+
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 26
+            Repeater {
+                id: cards
+                model: [
+                    { id: "essential", title: qsTr("Essential"), badge: "",
+                      subtitle: qsTr("Il minimo indispensabile, per chi vuole scegliere tutto da sé."),
+                      features: [ qsTr("Driver grafici"), qsTr("Opera GX (browser predefinito)") ] },
+                    { id: "typical", title: qsTr("Tipica"), badge: qsTr("Consigliata"),
+                      subtitle: qsTr("Pronto per giocare appena acceso."),
+                      features: [ qsTr("Driver grafici"), qsTr("Opera GX (browser predefinito)"), qsTr("Steam"),
+                                  qsTr("GPU-Viewer e nvtop (informazioni e monitor GPU)"),
+                                  qsTr("GameMode, MangoHud, Gamescope"), qsTr("Lutris, ProtonUp-Qt") ] },
+                    { id: "max", title: qsTr("MAX"), badge: "",
+                      subtitle: qsTr("Tutto della Tipica, più gli strumenti avanzati."),
+                      features: [ qsTr("Tutto della Tipica"), qsTr("LACT (overclock e ventole GPU)"),
+                                  qsTr("CoreCtrl, cpupower-gui (profili e frequenze CPU)"),
+                                  qsTr("GOverlay (configurazione MangoHud)"), qsTr("Claude Desktop"),
+                                  qsTr("Heroic Games Launcher, Bottles") ] }
+                ]
+                delegate: ChoiceCard {
+                    Layout.preferredWidth: Math.min(380, (page.width - 160) / 3)
+                    Layout.preferredHeight: Math.min(470, page.height - 260)
+                    order: index
+                    choiceId: modelData.id
+                    title: modelData.title
+                    subtitle: modelData.subtitle
+                    badge: modelData.badge
+                    features: modelData.features
+                    selected: config.packageChoice === modelData.id
+                    onPicked: function(id) { config.packageChoice = id }
+                }
+            }
+        }
+
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: Math.min(page.width - 80, 1100)
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: "#a993b6"; font.pixelSize: 13
+            text: qsTr("Serve una connessione a Internet: Opera GX, Steam, i driver NVIDIA e gli altri programmi " +
+                       "vengono scaricati dai repository ufficiali durante l'installazione. Steam, Opera GX, " +
+                       "NVIDIA e Claude Desktop sono software proprietario con licenze dei rispettivi produttori, " +
+                       "che si accettano al primo utilizzo.")
+        }
+        Item { Layout.fillHeight: true }
+    }
+
+    // Tastiera: 1/2/3 scelgono la modalità
+    focus: true
+    Keys.onPressed: function(e) {
+        if (e.key === Qt.Key_1) config.packageChoice = "essential"
+        else if (e.key === Qt.Key_2) config.packageChoice = "typical"
+        else if (e.key === Qt.Key_3) config.packageChoice = "max"
+    }
+}

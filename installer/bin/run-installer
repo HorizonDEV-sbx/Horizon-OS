@@ -1,0 +1,15 @@
+#!/bin/bash
+# Avvia Calamares nella sessione kiosk dell'installer (sistema live).
+# Uscire dall'installer = spegnere: il supporto live serve solo a installare (nessuna modalità "Prova").
+HZ=/usr/lib/horizon/installer
+if [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == horizon-autotest ]]; then
+  sudo touch /run/horizon-autotest
+fi
+sudo "$HZ/detect-gpu" | sudo tee -a /var/log/horizon-installer.log
+sudo -E env HOME=/root QT_QPA_PLATFORMTHEME=kde XDG_CURRENT_DESKTOP=KDE calamares -d >/dev/null 2>&1
+# Installazione completata -> riavvio nel sistema installato; installer chiuso prima -> spegnimento.
+if [[ -e /run/horizon-install-done ]]; then
+  sudo systemctl reboot
+else
+  sudo systemctl poweroff
+fi

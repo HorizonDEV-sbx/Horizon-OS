@@ -1,0 +1,23 @@
+#!/bin/bash
+# Horizon OS: installa al primo avvio con rete i Flatpak scelti nell'installer.
+# Riprova a ogni avvio finché non riesce; poi si disattiva.
+LIST=/etc/horizon/firstboot-flatpaks.list
+LOG=/var/log/horizon/firstboot.log
+mkdir -p /var/log/horizon
+[[ -s $LIST ]] || { systemctl disable horizon-firstboot.service; exit 0; }
+exec >>"$LOG" 2>&1
+echo "=== $(date) ==="
+for i in $(seq 1 60); do
+  flatpak remote-ls --system flathub --columns=application >/dev/null 2>&1 && break
+  sleep 10
+done
+fail=0
+while read -r app; do
+  [[ -z $app || $app == \#* ]] && continue
+  flatpak install --system -y --noninteractive flathub "$app" || fail=1
+done < "$LIST"
+if (( fail == 0 )); then
+  rm -f "$LIST"; systemctl disable horizon-firstboot.service; echo "completato"
+else
+  echo "alcuni flatpak non installati: riprovo al prossimo avvio"
+fi
