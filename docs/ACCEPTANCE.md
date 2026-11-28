@@ -31,7 +31,7 @@ Legenda: ✅ verificato · 🟡 verificato solo in VM (QEMU TCG, Mac Apple Silic
 | **0.2.0** ISO modificata/non firmata rifiutata | 🟡 | `tests/test_updater.py` (10 test: firma errata, manifesto alterato, file danneggiati o non firmati) |
 | **0.2.0** Pulsanti delle finestre rosso/giallo/verde a sinistra | 🟡 | tema Aurorae "Horizon", screenshot in VM (sistema aggiornato) |
 | **0.2.0** Pallino rosso tolto dalla schermata di benvenuto | ✅ | `welcomeq.qml` |
-| **0.2.0** Horizon Workstation (driver generici, Firefox, tema blu #68b2f7) | ⬜ | vedi `tests/install-test.py workstation` |
+| **0.2.0** Horizon Workstation (driver generici, Firefox, tema blu #68b2f7) | 🟡 | `tests/install-test.py workstation`: pagina driver bloccata su Mesa, Firefox predefinito, niente Opera/Steam, variante blu, 0 servizi falliti, RAM 1112 MiB; sfondo provvisorio |
 | RAM ultra bassa (obiettivo iniziale ≤ 700 MiB) | ⚠️ | VM ~1,1–1,25 GB; hardware reale 1,9 GB; **accettato dall'utente** il 2026-11-28 |
 
 ## Da verificare su hardware reale (in ordine di priorità)
