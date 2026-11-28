@@ -16,7 +16,7 @@ import vm  # noqa: E402
 NEXT = (1825, 1048)
 START = (960, 603)
 FIELDS = {"fullname": (105, 119), "user": (105, 190), "pw1": (105, 332), "pw2": (310, 332)}
-MODECARD = {"essential": (553, 440), "typical": (960, 440), "max": (1366, 440)}  # centro delle card
+MODECARD = {"essential": (351, 440), "typical": (757, 440), "max": (1163, 440), "workstation": (1569, 440)}  # 4 card da 380 px
 GPU_MESA = (960, 420)
 
 EXPECT = {  # pacchetti attesi per modalità
@@ -24,7 +24,9 @@ EXPECT = {  # pacchetti attesi per modalità
     "typical": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gamescope", "gpu-viewer", "nvtop", "lutris"],
     "max": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gpu-viewer", "lact", "corectrl",
             "cpupower-gui", "goverlay", "claude-desktop"],
+    "workstation": ["firefox"],
 }
+NEVER_BY_MODE = {"workstation": ["opera-gx-stable", "steam-installer", "gamemode", "lutris"]}
 ALWAYS = ["dolphin", "konsole", "systemsettings", "plasma-systemmonitor", "kdeconnect", "flatpak", "localsend"]
 NEVER = ["calamares", "casper", "snapd"]
 
@@ -131,9 +133,9 @@ def phase_install(mode, fw, r, e):
     r.fill("pw1", e["TEST_PASSWORD"]); r.fill("pw2", e["TEST_PASSWORD"])
     time.sleep(4); r.shot("utenti")
     r.click(NEXT, 12)
-    r.click(GPU_MESA, 3); r.shot("driver")          # Intel/AMD (Mesa) in VM
-    r.click(NEXT, 12)
     r.click(MODECARD[mode], 3); r.shot("tipo")
+    r.click(NEXT, 12)
+    r.click(GPU_MESA, 3); r.shot("driver")          # Intel/AMD (Mesa) in VM
     r.click(NEXT, 15); r.shot("riepilogo")
     summary = r.sh("sudo grep -E 'Erase|mountPoint|\"/\"' /root/.cache/calamares/session.log | tail -5 || true", 120)
     print("[test] riepilogo partizioni:", summary.replace("\n", " | ")[:400], flush=True)
@@ -191,10 +193,16 @@ def phase_verify(mode, fw, r, e):
     res["browser"] = r.sh("cat /etc/horizon-browser 2>/dev/null; xdg-settings get default-web-browser 2>/dev/null; true")
     res["efi_entries"] = r.sh("efibootmgr 2>/dev/null | grep -iE 'horizon|ubuntu' | cut -c1-60; ls /boot/efi/EFI/*/ 2>/dev/null | tr '\\n' ' '")
     pk = EXPECT[mode] + ALWAYS
-    status = r.sh("for p in " + " ".join(pk + NEVER) + "; do printf '%s=' $p; dpkg-query -W -f='${db:Status-Status}' $p 2>/dev/null || printf none; echo; done")
+    never = NEVER + NEVER_BY_MODE.get(mode, [])
+    status = r.sh("for p in " + " ".join(pk + never) + "; do printf '%s=' $p; dpkg-query -W -f='${db:Status-Status}' $p 2>/dev/null || printf none; echo; done")
     st = dict(l.split("=", 1) for l in status.splitlines() if "=" in l)
     res["missing"] = [p for p in pk if st.get(p) != "installed"]
-    res["unwanted_present"] = [p for p in NEVER if st.get(p) == "installed"]
+    res["unwanted_present"] = [p for p in never if st.get(p) == "installed"]
+    res["variant"] = r.sh("/usr/lib/horizon/variant status; grep -h -E '^AccentColor|^DecorationFocus' /etc/xdg/kdeglobals "
+                          "/usr/share/color-schemes/HorizonDark.colors | head -2 | tr '\\n' ' '")
+    res["decoration"] = r.sh("grep -E 'library|theme|ButtonsOnLeft' /etc/xdg/kwinrc | tr '\\n' ' '; ls /usr/share/aurorae/themes/")
+    res["updater"] = r.sh("horizon-update status | head -1; dpkg-query -W -f='${Version}' horizon-os-core; echo; "
+                          "systemctl --global is-enabled horizon-update-watch.path; ls -d ~/Aggiornamenti")
     res["failed_units"] = r.sh("systemctl --failed --no-legend | awk '{print $2}' | tr '\\n' ' '; true")
     res["firstboot"] = r.sh("cat /etc/horizon/firstboot-flatpaks.list 2>/dev/null | tr '\\n' ' '; systemctl is-enabled horizon-firstboot 2>&1")
     res["groups"] = r.sh("id")
@@ -220,7 +228,8 @@ def phase_verify(mode, fw, r, e):
     r.shot("desktop-installato")
     ok = (not res["missing"] and not res["unwanted_present"] and res["install_type"] == mode
           and "horizon-appstore" in res["horizon_apps"] and "Specsheet" in res["horizon_apps"]
-          and "enabled enabled enabled" in res["timers"])
+          and "enabled enabled enabled" in res["timers"]
+          and (mode != "workstation" or res["variant"].startswith("workstation")))
     print("ESITO:", "OK" if ok else "FALLITO", flush=True)
     return ok
 

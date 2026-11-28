@@ -2,9 +2,11 @@
 
 Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Raccoon"):
 niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema viola `#cc4df0`.
+Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver generici, Firefox, tema blu `#68b2f7`.
 
-> Stato: **Fasi 0–8 completate** (vedi `docs/PLAN.md` e `docs/ACCEPTANCE.md` per cosa è verificato e
-> cosa resta da verificare su hardware reale).
+> Stato: **versione 0.2.0** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
+> delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
+> verificare su hardware reale).
 
 ## Requisiti di build
 
@@ -21,7 +23,14 @@ make stage FROM=90 TO=95   # ri-esegue solo alcuni stage (es. solo squashfs + IS
 make shell        # shell nel container di build
 ```
 
-L'ISO finisce in `out/horizon-os-<versione>-amd64.iso` con il relativo `.sha256`.
+L'ISO finisce in `out/horizon-os-<versione>-amd64.iso` con il relativo `.sha256`. La stessa build crea
+anche la **ISO di aggiornamento** `out/updates/horizon-update-<versione>-amd64.iso` (dalla versione
+`UPDATE_BASE` di `config/horizon.conf`), firmata con la chiave `keys/horizon-update.key`
+(`make update-key` la crea una volta; non va in git: fanne una copia di sicurezza). Vedi `docs/UPDATES.md`.
+
+Per una nuova versione: cambia `HORIZON_VERSION` (e `UPDATE_BASE` = versione precedente) in
+`config/horizon.conf`, scrivi le novità in `releases/<versione>.md`, `make iso`, e salva in git il
+`releases/<versione>.md` e il `releases/<versione>.manifest` generato (base dei prossimi aggiornamenti).
 
 ## Test in VM
 
@@ -85,18 +94,25 @@ docs/                 piano, immagine di riferimento dell'interfaccia
 ## Installer
 
 Il supporto live avvia **solo** l'installer (nessuna modalità "Prova"): l'autologin di casper apre
-una sessione con KWin e Calamares a schermo intero. Chiudere l'installer spegne il PC.
+una sessione con KWin e Calamares a schermo intero.
 
 Passaggi: Benvenuto → Posizione → Tastiera → Partizioni → Utente (profilo admin, gruppo `sudo`) →
-Driver grafici → Tipo di installazione → Riepilogo → Installazione (slideshow + barra di avanzamento).
+Tipo di installazione → Driver grafici → Riepilogo → Installazione (slideshow + barra di avanzamento).
 
 | Tipo | Contenuto |
 |---|---|
 | Essential | driver grafici, Opera GX (browser predefinito, repo ufficiale Opera) |
 | Tipica | Essential + Steam, GameMode, MangoHud, Gamescope, GPU-Viewer, nvtop, Lutris, ProtonUp-Qt (Flatpak) |
 | MAX | Tipica + LACT (GPU), CoreCtrl, cpupower-gui, GOverlay, Claude Desktop (repo ufficiale), Heroic, Bottles |
+| **Workstation** | Horizon Workstation: driver generici open source (anche con GPU NVIDIA), Firefox (repo ufficiale Mozilla, browser predefinito), tema blu `#68b2f7` con il suo sfondo, nessun software per il gaming |
 
-- **Serve Internet**: Opera GX, Steam, NVIDIA, LACT e Claude Desktop vengono scaricati dai repository
+**Horizon Workstation** è una *variante* (`/usr/lib/horizon/variant`): la build genera da tutti i file
+del tema una versione blu (`build/variant.py`: tinte viola → blu, `#cc4df0` → `#68b2f7`, sfondo
+`branding/assets/wallpaper-workstation.jpg`), installata in `/usr/share/horizon/variants/workstation`.
+L'installer la applica e la ricorda in `/etc/horizon/variant`; ogni aggiornamento la riapplica. Il nome
+del sistema diventa "Horizon Workstation" (`VARIANT_ID=workstation` in os-release).
+
+- **Serve Internet**: Opera GX, Firefox, Steam, NVIDIA, LACT e Claude Desktop vengono scaricati dai repository
   ufficiali durante l'installazione (non vengono ridistribuiti nella ISO). I Flatpak si installano al
   primo avvio con rete (`horizon-firstboot.service`).
 - **Driver**: il selettore propone NVIDIA se rileva una GPU `10de`, altrimenti Mesa. NVIDIA usa
@@ -127,6 +143,7 @@ Konsole, Kate, Ark, Flatpak con Flathub.
 | **Specsheet** | `horizon-specsheet` (`--text` per l'output testuale) | sistema, CPU, RAM, GPU (driver, Vulkan), dischi, schermo, rete, audio, software; copia/esporta |
 | **Neo Diagnostics** | `horizon-neo-diagnostics-gui` / `horizon-neo-diagnostics [--fix]` | rileva e corregge i problemi; cronologia di cosa è stato corretto (docs/NEO.md) |
 | **App Store** | `horizon-appstore` | stile App Store: in evidenza, categorie, ricerca (catalogo + Flathub + APT), installa/rimuovi con avanzamento, aggiornamenti |
+| **Aggiornamenti** | `horizon-update-gui` / `horizon-update scan\|info\|apply` | nuove versioni di Horizon OS da ISO di aggiornamento firmate, senza Internet (docs/UPDATES.md) |
 
 Le app sono in Python 3 + PySide6/QML (`apps/`). Le operazioni privilegiate passano da `pkexec` con
 policy polkit dedicate (`org.horizon.appstore.manage`, `org.horizon.neo-diagnostics.fix`): l'helper
@@ -140,9 +157,19 @@ Sviluppo rapido senza ricostruire la ISO: `python3 tests/dev-push.py`, poi servi
 Test unitari (girano anche su macOS):
 
 ```bash
-python3 tests/test_neo_diagnostics.py
-python3 tests/test_neo_profile.py
+make test-unit    # Neo Diagnostics, profili Neo, aggiornamenti
 ```
+
+I test degli aggiornamenti con ISO vere richiedono `xorriso` e `openssl` con Ed25519 (su macOS girano
+nel container: `docker run --rm --platform linux/amd64 --entrypoint python3 -v "$PWD":/src
+horizon-os-builder /src/tests/test_updater.py`). Prova completa in VM su una copia di un sistema 0.1.0
+installato: `python3 tests/update-test.py bootstrap` e poi `verify`.
+
+## Finestre
+
+Decorazione **Aurorae** "Horizon" (`branding/aurorae/Horizon`): pulsanti rotondi rosso (chiudi), giallo
+(riduci a icona) e verde (ingrandisci) a sinistra, come macOS; il simbolo compare al passaggio del
+mouse. Impostata in `/etc/xdg/kwinrc` e nel look-and-feel.
 
 ## Secure Boot
 
@@ -159,6 +186,7 @@ tutte le varianti (icone 16–256 px, logo di Plymouth e GRUB, sfondo di Plasma,
 | File | Uso | Formato consigliato |
 |---|---|---|
 | `wallpaper.jpg` (o `.png`) | sfondo desktop, login, lock screen, GRUB | JPEG baseline, 16:9, almeno 2560×1440 |
+| `wallpaper-workstation.jpg` | lo stesso, per Horizon Workstation | JPEG, 16:9 |
 | `logo.svg` | logo di sistema, Plymouth, GRUB, "Info sul sistema" | SVG quadrato (viewBox 0 0 256 256) |
 | `start-icon.svg` | icona del pulsante "Start" della barra | SVG quadrato |
 
@@ -167,7 +195,7 @@ I file con prefisso `PLACEHOLDER-` sono provvisori. Per sostituirli basta aggiun
 Poi ricostruisci:
 
 ```bash
-make stage FROM=40 TO=95
+make stage FROM=40 TO=97
 ```
 
 Il colore principale `#cc4df0` è definito in `config/horizon.conf`, nello schema colori

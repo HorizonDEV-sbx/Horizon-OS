@@ -30,7 +30,7 @@ start.writeConfig("favoritesPortedToKAstats", true);
 var tasks = panel.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
-  "applications:opera-gx.desktop",            // installato dall'installer (tutte le modalità)
+  "preferred://browser",                      // browser predefinito: Opera GX o Firefox (Workstation)
   "applications:org.kde.dolphin.desktop",
   "applications:org.kde.konsole.desktop",
   "applications:systemsettings.desktop",

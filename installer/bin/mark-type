@@ -1,0 +1,5 @@
+#!/bin/bash
+# Tipo di installazione scelto, scritto prima dei driver: essential | typical | max | workstation
+set -e
+mkdir -p "$1/etc/horizon"
+echo "$2" > "$1/etc/horizon/install-type"

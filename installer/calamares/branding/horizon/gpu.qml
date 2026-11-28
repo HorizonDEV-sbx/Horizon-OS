@@ -14,8 +14,12 @@ Rectangle {
     id: page
     color: "#120818"
 
+    // Horizon Workstation usa sempre i driver generici (scelta fatta nella pagina precedente)
+    property bool workstation: false
     function onActivate() {
-        if (config.packageChoice === "") config.packageChoice = Detected.recommended
+        try { workstation = Global.value("packagechooser_installtype") === "workstation" } catch (e) { workstation = false }
+        if (workstation) config.packageChoice = "mesa"
+        else if (config.packageChoice === "") config.packageChoice = Detected.recommended
         page.forceActiveFocus()   // i tasti 1/2/3 funzionano senza dover cliccare prima
         for (var i = 0; i < cards.count; i++) cards.itemAt(i).enter()
     }
@@ -40,7 +44,9 @@ Rectangle {
             Text {
                 id: detectedText
                 anchors.centerIn: parent
-                text: qsTr("GPU rilevata: %1").arg(Detected.summary)
+                text: page.workstation
+                      ? qsTr("Horizon Workstation usa i driver generici open source  ·  GPU: %1").arg(Detected.summary)
+                      : qsTr("GPU rilevata: %1").arg(Detected.summary)
                 color: "#f1c8fb"; font.pixelSize: 16
             }
         }
@@ -77,7 +83,8 @@ Rectangle {
                     badge: modelData.badge
                     features: modelData.features
                     selected: config.packageChoice === modelData.id
-                    onPicked: function(id) { config.packageChoice = id }
+                    dimmed: page.workstation && modelData.id !== "mesa"
+                    onPicked: function(id) { if (!page.workstation) config.packageChoice = id }
                 }
             }
         }
@@ -86,6 +93,7 @@ Rectangle {
 
     focus: true
     Keys.onPressed: function(e) {
+        if (page.workstation) return
         if (e.key === Qt.Key_1) config.packageChoice = "nvidia"
         else if (e.key === Qt.Key_2) config.packageChoice = "mesa"
         else if (e.key === Qt.Key_3) config.packageChoice = "auto"

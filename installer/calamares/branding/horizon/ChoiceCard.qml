@@ -11,14 +11,15 @@ Rectangle {
     property var features: []
     property bool selected: false
     property int order: 0          // ritardo dell'animazione d'ingresso
+    property bool dimmed: false    // non selezionabile (es. driver NVIDIA in Horizon Workstation)
     signal picked(string id)
 
-    readonly property color accent: "#cc4df0"
+    property color accent: "#cc4df0"   // Workstation: blu #68b2f7
 
     implicitWidth: 340
     implicitHeight: 420
     radius: 28
-    color: selected ? Qt.rgba(0.80, 0.30, 0.94, 0.22) : Qt.rgba(1, 1, 1, area.containsMouse ? 0.08 : 0.05)
+    color: selected ? Qt.rgba(accent.r, accent.g, accent.b, 0.22) : Qt.rgba(1, 1, 1, area.containsMouse ? 0.08 : 0.05)
     border.width: selected ? 2 : 1
     border.color: selected ? accent : Qt.rgba(1, 1, 1, 0.12)
     Behavior on color { ColorAnimation { duration: 200 } }
@@ -47,6 +48,7 @@ Rectangle {
         id: area
         anchors.fill: parent
         hoverEnabled: true
+        enabled: !card.dimmed
         cursorShape: Qt.PointingHandCursor
         onClicked: card.picked(card.choiceId)
     }
@@ -106,5 +108,11 @@ Rectangle {
                 Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
             }
         }
+    }
+
+    Rectangle {
+        anchors.fill: parent; radius: parent.radius
+        color: "#120818"; opacity: card.dimmed ? 0.65 : 0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
     }
 }

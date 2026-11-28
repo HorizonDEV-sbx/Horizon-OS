@@ -1,5 +1,5 @@
 #!/bin/bash
-# Software per tipo di installazione: essential | typical | max
+# Software per tipo di installazione: essential | typical | max | workstation
 source /usr/lib/horizon/installer/common.sh
 MODE=${2:-typical}
 P=$HZ/profiles
@@ -7,31 +7,47 @@ prep_root
 log "tipo di installazione: $MODE"
 apt_retry update
 
-# --- Opera GX (tutte le modalità): repository ufficiale Opera, browser predefinito ---
-fetch "$OPERA_KEY_URL" /tmp/opera.key
-gpg --dearmor < /tmp/opera.key > "$ROOT/usr/share/keyrings/opera-archive.gpg"
-echo "$OPERA_REPO" > "$ROOT/etc/apt/sources.list.d/opera-stable.list"
-echo "opera-gx-stable opera-gx-stable/add-deb-source boolean false" | inroot debconf-set-selections
-apt_retry update
-apt_install opera-gx-stable || die "installazione di Opera GX fallita"
-# Il pacchetto Opera può aggiungere il proprio file del repository: ne teniamo uno solo
-mapfile -t opera_lists < <(grep -l "deb.opera.com" "$ROOT"/etc/apt/sources.list.d/*.list 2>/dev/null || true)
-if (( ${#opera_lists[@]} > 1 )); then rm -f "$ROOT/etc/apt/sources.list.d/opera-stable.list"; fi
-
-browser_desktop=$(inroot dpkg -L opera-gx-stable | grep -E '^/usr/share/applications/.*\.desktop$' | head -1 | xargs -r basename)
-if [[ -n $browser_desktop ]]; then
-  log "browser predefinito: $browser_desktop"
+set_default_browser() {  # pacchetto
+  local pkg=$1 desktop bin
+  desktop=$(inroot dpkg -L "$pkg" | grep -E '^/usr/share/applications/.*\.desktop$' | head -1 | xargs -r basename)
+  [[ -n $desktop ]] || return 0
+  log "browser predefinito: $desktop"
   mkdir -p "$ROOT/etc/xdg"
   cat > "$ROOT/etc/xdg/mimeapps.list" <<MIME
 [Default Applications]
-x-scheme-handler/http=$browser_desktop
-x-scheme-handler/https=$browser_desktop
-text/html=$browser_desktop
-application/xhtml+xml=$browser_desktop
+x-scheme-handler/http=$desktop
+x-scheme-handler/https=$desktop
+text/html=$desktop
+application/xhtml+xml=$desktop
 MIME
-  bin=$(inroot dpkg -L opera-gx-stable | grep -E '^/usr/bin/' | head -1)
+  bin=$(inroot dpkg -L "$pkg" | grep -E '^/usr/bin/' | head -1)
   [[ -n $bin ]] && inroot update-alternatives --set x-www-browser "$bin" 2>/dev/null || true
-  echo "$browser_desktop" > "$ROOT/etc/horizon-browser"
+  echo "$desktop" > "$ROOT/etc/horizon-browser"
+}
+
+if [[ $MODE == workstation ]]; then
+  # --- Firefox: repository ufficiale Mozilla (impronta della chiave verificata) ---
+  fetch "$FIREFOX_KEY_URL" "$ROOT/usr/share/keyrings/packages.mozilla.org.asc"
+  fpr=$(gpg --show-keys --with-colons "$ROOT/usr/share/keyrings/packages.mozilla.org.asc" | awk -F: '/^fpr/{print $10; exit}')
+  [[ $fpr == "$FIREFOX_KEY_FPR" ]] || die "impronta della chiave Mozilla inattesa: $fpr"
+  echo "$FIREFOX_REPO" > "$ROOT/etc/apt/sources.list.d/mozilla.list"
+  # Il pacchetto "firefox" di Ubuntu installa lo snap: preferiamo sempre quello Mozilla
+  printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > "$ROOT/etc/apt/preferences.d/mozilla.pref"
+  apt_retry update
+  apt_install firefox firefox-l10n-it || die "installazione di Firefox fallita"
+  set_default_browser firefox
+else
+  # --- Opera GX: repository ufficiale Opera, browser predefinito ---
+  fetch "$OPERA_KEY_URL" /tmp/opera.key
+  gpg --dearmor < /tmp/opera.key > "$ROOT/usr/share/keyrings/opera-archive.gpg"
+  echo "$OPERA_REPO" > "$ROOT/etc/apt/sources.list.d/opera-stable.list"
+  echo "opera-gx-stable opera-gx-stable/add-deb-source boolean false" | inroot debconf-set-selections
+  apt_retry update
+  apt_install opera-gx-stable || die "installazione di Opera GX fallita"
+  # Il pacchetto Opera può aggiungere il proprio file del repository: ne teniamo uno solo
+  mapfile -t opera_lists < <(grep -l "deb.opera.com" "$ROOT"/etc/apt/sources.list.d/*.list 2>/dev/null || true)
+  if (( ${#opera_lists[@]} > 1 )); then rm -f "$ROOT/etc/apt/sources.list.d/opera-stable.list"; fi
+  set_default_browser opera-gx-stable
 fi
 
 flatpaks=()
@@ -81,4 +97,8 @@ fi
 
 mkdir -p "$ROOT/etc/horizon"
 echo "$MODE" > "$ROOT/etc/horizon/install-type"
+# Horizon Workstation: tema blu, sfondo e nome (sopravvivono agli aggiornamenti, vedi /usr/lib/horizon/variant)
+if [[ $MODE == workstation ]]; then
+  inroot /usr/lib/horizon/variant apply workstation >>"$LOG" 2>&1 || die "applicazione del tema Workstation fallita"
+fi
 log "profilo $MODE installato"

@@ -3,6 +3,11 @@
 source /usr/lib/horizon/installer/common.sh
 CHOICE=${2:-mesa}
 prep_root
+# Horizon Workstation: sempre driver generici open source (Mesa), anche con GPU NVIDIA
+if [[ $(cat "$ROOT/etc/horizon/install-type" 2>/dev/null) == workstation && $CHOICE != mesa ]]; then
+  log "Horizon Workstation: uso i driver generici al posto di '$CHOICE'"
+  CHOICE=mesa
+fi
 log "driver scelti: $CHOICE"
 
 case $CHOICE in

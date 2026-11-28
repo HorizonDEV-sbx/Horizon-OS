@@ -1,5 +1,5 @@
 /* Horizon OS — scelta del tipo di installazione (packagechooserq@installtype).
-   Scrive config.packageChoice = essential | typical | max  →  GlobalStorage "packagechooser_installtype" */
+   Scrive config.packageChoice = essential | typical | max | workstation  →  GlobalStorage "packagechooser_installtype" */
 import io.calamares.core 1.0
 import io.calamares.ui 1.0
 
@@ -60,10 +60,14 @@ Rectangle {
                       features: [ qsTr("Tutto della Tipica"), qsTr("LACT (overclock e ventole GPU)"),
                                   qsTr("CoreCtrl, cpupower-gui (profili e frequenze CPU)"),
                                   qsTr("GOverlay (configurazione MangoHud)"), qsTr("Claude Desktop"),
-                                  qsTr("Heroic Games Launcher, Bottles") ] }
+                                  qsTr("Heroic Games Launcher, Bottles") ] },
+                    { id: "workstation", title: qsTr("Workstation"), badge: "", accent: "#68b2f7",
+                      subtitle: qsTr("Horizon Workstation: per lavoro e studio, senza strumenti per il gaming."),
+                      features: [ qsTr("Driver grafici generici (open source)"), qsTr("Firefox (browser predefinito)"),
+                                  qsTr("Tema blu Workstation"), qsTr("Nessun software per il gaming") ] }
                 ]
                 delegate: ChoiceCard {
-                    Layout.preferredWidth: Math.min(380, (page.width - 160) / 3)
+                    Layout.preferredWidth: Math.min(380, (page.width - 180) / 4)
                     Layout.preferredHeight: Math.min(470, page.height - 260)
                     order: index
                     choiceId: modelData.id
@@ -71,6 +75,7 @@ Rectangle {
                     subtitle: modelData.subtitle
                     badge: modelData.badge
                     features: modelData.features
+                    accent: modelData.accent || "#cc4df0"
                     selected: config.packageChoice === modelData.id
                     onPicked: function(id) { config.packageChoice = id }
                 }
@@ -83,7 +88,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             color: "#a993b6"; font.pixelSize: 13
-            text: qsTr("Serve una connessione a Internet: Opera GX, Steam, i driver NVIDIA e gli altri programmi " +
+            text: qsTr("Serve una connessione a Internet: Opera GX, Firefox, Steam, i driver NVIDIA e gli altri programmi " +
                        "vengono scaricati dai repository ufficiali durante l'installazione. Steam, Opera GX, " +
                        "NVIDIA e Claude Desktop sono software proprietario con licenze dei rispettivi produttori, " +
                        "che si accettano al primo utilizzo.")
@@ -91,11 +96,12 @@ Rectangle {
         Item { Layout.fillHeight: true }
     }
 
-    // Tastiera: 1/2/3 scelgono la modalità
+    // Tastiera: 1/2/3/4 scelgono la modalità
     focus: true
     Keys.onPressed: function(e) {
         if (e.key === Qt.Key_1) config.packageChoice = "essential"
         else if (e.key === Qt.Key_2) config.packageChoice = "typical"
         else if (e.key === Qt.Key_3) config.packageChoice = "max"
+        else if (e.key === Qt.Key_4) config.packageChoice = "workstation"
     }
 }

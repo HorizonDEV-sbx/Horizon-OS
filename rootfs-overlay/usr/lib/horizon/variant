@@ -1,0 +1,26 @@
+#!/bin/bash
+# Varianti di Horizon OS (colore, sfondo, nome): oggi "workstation" (Horizon Workstation, blu #68b2f7).
+#   variant apply NOME   applica la variante e la ricorda in /etc/horizon/variant
+#   variant reapply      la riapplica dopo un aggiornamento (lo fa il postinst di horizon-os-core)
+#   variant status
+set -euo pipefail
+V=/usr/share/horizon/variants
+CUR=/etc/horizon/variant
+
+apply() {
+  local name=$1 dir=$V/$1
+  [[ -d $dir/root ]] || { echo "variante sconosciuta: $name" >&2; exit 1; }
+  cp -a "$dir/root/." /
+  # Nome del sistema (VARIANT di os-release)
+  if [[ -f $dir/os-release ]]; then cp "$dir/os-release" /usr/lib/os-release; ln -sf ../usr/lib/os-release /etc/os-release; fi
+  mkdir -p /etc/horizon; echo "$name" > "$CUR"
+  gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
+  echo "variante $name applicata"
+}
+
+case ${1:-status} in
+  apply)   apply "${2:?nome della variante}" ;;
+  reapply) [[ -s $CUR && $(cat $CUR) != default ]] && apply "$(cat $CUR)" || true ;;
+  status)  cat "$CUR" 2>/dev/null || echo default ;;
+  *) echo "uso: variant apply NOME | reapply | status" >&2; exit 2 ;;
+esac

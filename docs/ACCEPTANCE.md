@@ -26,6 +26,12 @@ Legenda: ✅ verificato · 🟡 verificato solo in VM (QEMU TCG, Mac Apple Silic
 | Profili Neo | 🟡 / ⬜ | 10 test unitari su sistemi simulati; "PC generico" rilevato in VM; hardware Neo reale da provare |
 | LocalSend, KDE Connect, File manager, Impostazioni, Console Attività preinstallati | 🟡 | verifica dei pacchetti e dei nomi del menu nel sistema installato |
 | README con build, struttura del repo, sostituzione degli asset | ✅ | `README.md` |
+| **0.2.0** Aggiornamento da ISO 0.1.0 → 0.2.0 (senza app, `--trust-iso-key`) | 🟡 | `tests/update-test.py bootstrap` + `verify` su copia di un'installazione Tipica 0.1.0: 92 s, riavvio, 0 servizi falliti |
+| **0.2.0** Aggiornamento dall'app (notifica → Installa → password → Riavvia ora) | 🟡 | ISO di prova 0.2.1-test in `~/Aggiornamenti`: notifica, firma verificata, avanzamento, cronologia, riavvio, versione nuova |
+| **0.2.0** ISO modificata/non firmata rifiutata | 🟡 | `tests/test_updater.py` (10 test: firma errata, manifesto alterato, file danneggiati o non firmati) |
+| **0.2.0** Pulsanti delle finestre rosso/giallo/verde a sinistra | 🟡 | tema Aurorae "Horizon", screenshot in VM (sistema aggiornato) |
+| **0.2.0** Pallino rosso tolto dalla schermata di benvenuto | ✅ | `welcomeq.qml` |
+| **0.2.0** Horizon Workstation (driver generici, Firefox, tema blu #68b2f7) | ⬜ | vedi `tests/install-test.py workstation` |
 | RAM ultra bassa (obiettivo iniziale ≤ 700 MiB) | ⚠️ | VM ~1,1–1,25 GB; hardware reale 1,9 GB; **accettato dall'utente** il 2026-11-28 |
 
 ## Da verificare su hardware reale (in ordine di priorità)
@@ -38,6 +44,10 @@ Legenda: ✅ verificato · 🟡 verificato solo in VM (QEMU TCG, Mac Apple Silic
    della grafica software).
 
 ## Note note di progetto
+
+- Sfondo di Horizon Workstation: finché manca `branding/assets/wallpaper-workstation.jpg` la build usa
+  uno sfondo blu provvisorio.
+- La chiave privata degli aggiornamenti (`keys/horizon-update.key`) non è in git: va conservata.
 
 - Logo e icona Start sono **placeholder** (`branding/assets/PLACEHOLDER-*.svg`).
 - Identificativi DMI dei PC Neo non forniti: rilevamento per euristica (docs/NEO.md).
