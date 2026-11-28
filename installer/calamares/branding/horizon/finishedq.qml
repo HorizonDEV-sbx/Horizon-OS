@@ -10,9 +10,13 @@ import QtQuick.Layouts
 
 Rectangle {
     id: page
-    color: "#120818"
+    color: workstation ? "#08111b" : "#120818"
 
-    function onActivate() { intro.restart() }
+    property bool workstation: false
+    function onActivate() {
+        try { workstation = Global.value("packagechooser_installtype") === "workstation" } catch (e) { workstation = false }
+        intro.restart()
+    }
     function onLeave() { }
 
     ColumnLayout {
@@ -36,11 +40,11 @@ Rectangle {
             Layout.maximumWidth: 760
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            color: "#d9c6e4"; font.pixelSize: 17
+            color: page.workstation ? "#c6d5e4" : "#d9c6e4"; font.pixelSize: 17
             text: config.failed
                   ? (config.failureMessage + "\n" + config.failureDetails)
                   : qsTr("%1 è pronto. Rimuovi il supporto di installazione quando il PC si spegne e si riavvia.")
-                      .arg(Branding.string(Branding.ProductName))
+                      .arg(page.workstation ? "Horizon Workstation" : Branding.string(Branding.ProductName))
         }
         Button {
             id: restart
@@ -54,7 +58,7 @@ Rectangle {
             }
             background: Rectangle {
                 radius: height / 2
-                color: restart.hovered ? "#d975f3" : "#cc4df0"
+                color: page.workstation ? (restart.hovered ? "#8cc4f9" : "#68b2f7") : (restart.hovered ? "#d975f3" : "#cc4df0")
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
             onClicked: config.failed ? ViewManager.quit() : config.doRestart(true)
