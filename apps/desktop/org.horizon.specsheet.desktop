@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Specsheet
+GenericName=Specifiche del dispositivo
+Comment=Processore, memoria, grafica, dischi e altre specifiche di questo PC
+Exec=horizon-specsheet
+Icon=horizon-specsheet
+Categories=System;Monitor;
+Keywords=specifiche;hardware;cpu;gpu;ram;sistema;

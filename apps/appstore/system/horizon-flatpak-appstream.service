@@ -1,0 +1,10 @@
+[Unit]
+Description=Horizon OS: aggiornamento dei metadati Flathub per l'App Store (icone, descrizioni)
+After=network-online.target
+ConditionPathExists=/usr/bin/flatpak
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak update --appstream --system --noninteractive
+Nice=15
+IOSchedulingClass=idle

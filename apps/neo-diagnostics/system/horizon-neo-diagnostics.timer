@@ -1,0 +1,11 @@
+[Unit]
+Description=Neo Diagnostics: controllo periodico (10 minuti dopo l'avvio, poi ogni giorno)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

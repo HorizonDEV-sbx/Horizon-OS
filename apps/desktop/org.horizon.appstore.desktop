@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+GenericName=Negozio di app
+Comment=Trova e installa app e giochi (APT e Flathub)
+Exec=horizon-appstore
+Icon=horizon-appstore
+Categories=System;PackageManager;
+Keywords=app;giochi;installa;software;flatpak;flathub;negozio;

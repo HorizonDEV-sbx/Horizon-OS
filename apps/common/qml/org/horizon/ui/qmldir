@@ -1,0 +1,5 @@
+module org.horizon.ui
+singleton Theme 1.0 Theme.qml
+HCard 1.0 HCard.qml
+HButton 1.0 HButton.qml
+HSearchField 1.0 HSearchField.qml

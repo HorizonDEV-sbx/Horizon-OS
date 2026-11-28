@@ -81,8 +81,15 @@ def send_keys(q, keys):
     time.sleep(0.25)
 
 
-def type_text(q, text):
+# Layout italiano (sistema installato): tasti diversi dal layout US per alcuni simboli
+IT_KEYS = {"-": ["slash"], "_": ["shift", "slash"], "'": ["minus"], "/": ["shift", "7"], ".": ["dot"], ",": ["comma"]}
+
+
+def type_text(q, text, layout=None):
+    layout = layout or os.environ.get("HZ_KEYMAP", "us")
     for ch in text:
+        if layout == "it" and ch in IT_KEYS:
+            send_keys(q, IT_KEYS[ch]); continue
         if ch.isalpha() and ch.isupper():
             send_keys(q, ["shift", ch.lower()])
         elif ch.isalnum():
@@ -241,6 +248,7 @@ def main():
     p = sub.add_parser("click"); p.add_argument("name"); p.add_argument("x", type=int); p.add_argument("y", type=int)
     p.add_argument("--double", action="store_true")
     p = sub.add_parser("type"); p.add_argument("name"); p.add_argument("text")
+    p.add_argument("--layout", choices=["us", "it"], help="layout della tastiera del sistema (default us, o HZ_KEYMAP)")
     p = sub.add_parser("key"); p.add_argument("name"); p.add_argument("keys", nargs="+")
     p = sub.add_parser("sh"); p.add_argument("name"); p.add_argument("command"); p.add_argument("--timeout", type=int, default=600)
     p = sub.add_parser("login"); p.add_argument("name"); p.add_argument("user"); p.add_argument("password", nargs="?", default="")
@@ -261,7 +269,7 @@ def main():
     elif a.cmd == "click":
         click(qmp(a.name), a.x, a.y, a.double)
     elif a.cmd == "type":
-        type_text(qmp(a.name), a.text)
+        type_text(qmp(a.name), a.text, a.layout)
     elif a.cmd == "key":
         q = qmp(a.name)
         for k in a.keys:

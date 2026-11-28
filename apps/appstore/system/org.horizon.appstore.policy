@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Horizon OS</vendor>
+  <action id="org.horizon.appstore.manage">
+    <description>Installare, rimuovere e aggiornare il software</description>
+    <message>L'App Store deve modificare il software installato</message>
+    <icon_name>horizon-appstore</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/horizon/apps/appstore/helper.py</annotate>
+  </action>
+</policyconfig>

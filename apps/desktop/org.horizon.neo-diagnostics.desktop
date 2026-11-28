@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Neo Diagnostics
+GenericName=Diagnostica e riparazione
+Comment=Rileva e corregge automaticamente i problemi del sistema
+Exec=horizon-neo-diagnostics-gui
+Icon=horizon-neo-diagnostics
+Categories=System;Monitor;
+Keywords=diagnostica;riparazione;problemi;errori;neo;

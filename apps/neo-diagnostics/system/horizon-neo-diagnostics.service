@@ -1,0 +1,12 @@
+[Unit]
+Description=Neo Diagnostics: controllo e correzione automatica del sistema (solo PC Neo)
+# Il profilo hardware crea questo file solo sui PC Neo
+ConditionPathExists=/run/horizon/neo-pc
+After=network-online.target horizon-neo-profile.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/horizon/apps/neo-diagnostics/engine.py --fix --quiet
+Nice=10
+IOSchedulingClass=idle
+SuccessExitStatus=1

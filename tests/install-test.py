@@ -198,6 +198,11 @@ def phase_verify(mode, fw, r, e):
     res["failed_units"] = r.sh("systemctl --failed --no-legend | awk '{print $2}' | tr '\\n' ' '; true")
     res["firstboot"] = r.sh("cat /etc/horizon/firstboot-flatpaks.list 2>/dev/null | tr '\\n' ' '; systemctl is-enabled horizon-firstboot 2>&1")
     res["groups"] = r.sh("id")
+    res["horizon_apps"] = r.sh("for c in horizon-specsheet horizon-neo-diagnostics-gui horizon-appstore horizon-neo-diagnostics; "
+                                "do command -v $c >/dev/null && printf '%s ' $c; done; horizon-specsheet --text | head -1")
+    res["neo_profile"] = r.sh("python3 -c \"import json;d=json.load(open('/run/horizon/neo-profile.json'));print(d['label'],'-',d['reason'])\" 2>&1")
+    res["timers"] = r.sh("systemctl is-enabled horizon-neo-diagnostics.timer horizon-flatpak-appstream.timer horizon-neo-profile.service | tr '\\n' ' '")
+    res["diagnostics"] = r.sh("horizon-neo-diagnostics | awk '{print $1}' | sort | uniq -c | tr '\\n' ' '")
     res["menu_names"] = r.sh("grep -h '^Name=' /usr/local/share/applications/*.desktop | tr '\\n' ' '")
     res["rebooted_by_installer"] = getattr(r, "rebooted", None)
     # RAM a riposo sul sistema installato (autologin attivato solo in autotest): 120 s dopo l'avvio di Plasma
@@ -213,7 +218,9 @@ def phase_verify(mode, fw, r, e):
     print(json.dumps(res, indent=2, ensure_ascii=False), flush=True)
     json.dump(res, open(os.path.join(r.out, "verify.json"), "w"), indent=2, ensure_ascii=False)
     r.shot("desktop-installato")
-    ok = not res["missing"] and not res["unwanted_present"] and res["install_type"] == mode
+    ok = (not res["missing"] and not res["unwanted_present"] and res["install_type"] == mode
+          and "horizon-appstore" in res["horizon_apps"] and "Specsheet" in res["horizon_apps"]
+          and "enabled enabled enabled" in res["timers"])
     print("ESITO:", "OK" if ok else "FALLITO", flush=True)
     return ok
 
