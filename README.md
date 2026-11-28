@@ -3,8 +3,8 @@
 Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Raccoon"):
 niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema viola `#cc4df0`.
 
-> Stato: **Fase 3 — desktop Plasma ridotto con branding Horizon** (sistema live).
-> Installer, app e profili Neo arrivano nelle fasi successive (vedi `docs/PLAN.md`).
+> Stato: **Fasi 4–5 — installer Calamares e software incluso**.
+> App custom (Specsheet, Neo Diagnostics, App Store) e profili Neo arrivano nelle fasi 6–7 (vedi `docs/PLAN.md`).
 
 ## Requisiti di build
 
@@ -48,7 +48,9 @@ build/
     10-bootstrap.sh   debootstrap minbase
     20-base.sh        repo, blocklist snap/telemetria, kernel, identità os-release
     30-desktop.sh     Plasma 6 ridotto, debloat (esclusioni dpkg, servizi), Flathub, zram
+    35-apps.sh        LocalSend (deb ufficiale, sha256), nomi Horizon nel menu (Console Attività, ...)
     40-branding.sh    logo, Plymouth, tema GRUB, colori/aspetto Plasma, sfondo, SDDM, GTK
+    50-installer.sh   Calamares, sessione kiosk dell'installer, script di installazione
     90-squashfs.sh    pulizia + filesystem.squashfs
     95-iso.sh         ISO ibrida UEFI(Secure Boot)/BIOS con xorriso
   iso/grub.cfg        menu del supporto live (nessuna voce "Prova")
@@ -64,11 +66,53 @@ branding/
   plymouth/ grub/     splash di avvio e tema del bootloader
   plasma/             schema colori HorizonDark, aspetto org.horizon.desktop (barra, widget), sfondo
   xdg/ gtk/           default di sistema KDE e GTK
-installer/            Calamares (Fase 4)
+installer/
+  calamares/          settings.conf, moduli, branding "horizon" (pagine QML animate)
+  bin/                script eseguiti durante l'installazione (driver, profili, finalize, efi-finish)
+  profiles/           pacchetti APT e Flatpak di Tipica e MAX
+  session/            sessione Wayland dell'installer + hook casper
 apps/                 Specsheet, Neo Diagnostics, App Store, profili Neo (Fasi 6–7)
 tests/                test QEMU automatici
 docs/                 piano, immagine di riferimento dell'interfaccia
 ```
+
+## Installer
+
+Il supporto live avvia **solo** l'installer (nessuna modalità "Prova"): l'autologin di casper apre
+una sessione con KWin e Calamares a schermo intero. Chiudere l'installer spegne il PC.
+
+Passaggi: Benvenuto → Posizione → Tastiera → Partizioni → Utente (profilo admin, gruppo `sudo`) →
+Driver grafici → Tipo di installazione → Riepilogo → Installazione (slideshow + barra di avanzamento).
+
+| Tipo | Contenuto |
+|---|---|
+| Essential | driver grafici, Opera GX (browser predefinito, repo ufficiale Opera) |
+| Tipica | Essential + Steam, GameMode, MangoHud, Gamescope, GPU-Viewer, nvtop, Lutris, ProtonUp-Qt (Flatpak) |
+| MAX | Tipica + LACT (GPU), CoreCtrl, cpupower-gui, GOverlay, Claude Desktop (repo ufficiale), Heroic, Bottles |
+
+- **Serve Internet**: Opera GX, Steam, NVIDIA, LACT e Claude Desktop vengono scaricati dai repository
+  ufficiali durante l'installazione (non vengono ridistribuiti nella ISO). I Flatpak si installano al
+  primo avvio con rete (`horizon-firstboot.service`).
+- **Driver**: il selettore propone NVIDIA se rileva una GPU `10de`, altrimenti Mesa. NVIDIA usa
+  `nvidia-driver-*-open` + `linux-modules-nvidia-*-open-generic` (firmati Canonical, niente MOK).
+- Log dell'installazione nel sistema installato: `/var/log/horizon/installer.log`.
+
+### Test automatico dell'installazione
+
+```bash
+python3 tests/install-test.py typical      # anche: essential, max  (--fw sb per Secure Boot)
+```
+
+Avvia la ISO in QEMU con un disco vuoto, compila l'installer con clic e tasti reali (credenziali di
+test in `tests/fixtures/autotest.env`), aspetta la fine, avvia il sistema installato e verifica
+pacchetti, browser predefinito, voce EFI, servizi falliti e RAM a riposo. Screenshot in
+`tests/runs/install-<tipo>/`. `tests/vm.py` permette di pilotare a mano una VM (screenshot, clic,
+testo, comandi sulla console seriale).
+
+## Software incluso
+
+Impostazioni, File (Dolphin), Console Attività (Plasma System Monitor), KDE Connect, LocalSend,
+Konsole, Kate, Ark, Flatpak con Flathub.
 
 ## Secure Boot
 

@@ -4,7 +4,7 @@
 |---|---|---|
 | 0 | Repo, container di build, verifica disponibilità pacchetti | ✅ |
 | 1 | ISO minima: debootstrap + kernel + casper + shim/GRUB firmati | ✅ QEMU UEFI / SB / BIOS + hardware reale |
-| 2 | Debloat + Plasma 6 ridotto + misura RAM | ⚠️ `make test-desktop`: 1143 MiB in VM (llvmpipe), da misurare su hardware |
+| 2 | Debloat + Plasma 6 ridotto + misura RAM | ⚠️ VM 1143–1205 MiB (llvmpipe); hardware reale 1,9 GB (accettato dall'utente il 2026-11-28) |
 | 3 | Branding: Plymouth, GRUB, SDDM, tema #cc4df0, barra flottante semi-trasparente, widget | ✅ screenshot VM (`make test-splash`, `make test-desktop`) |
 | 4 | Installer Calamares (QML animato, selettore GPU, Essential/Tipica/MAX) | installazione in VM nelle 3 modalità |
 | 5 | Software base: Dolphin, Impostazioni, Console Attività, KDE Connect, LocalSend, Flatpak | avvio app |
@@ -48,3 +48,12 @@ VM QEMU TCG, 8 GB, sistema live, rendering software llvmpipe, 120 s dopo l'avvio
 Con llvmpipe i buffer grafici (che su GPU reale stanno in VRAM) finiscono nella RAM dei processi
 e in shmem: la misura in VM è pessimistica. Va confermata su hardware reale e sul sistema
 installato (Fase 4).
+
+## Fase 4–5: note di verifica
+
+- Problemi trovati e risolti solo grazie ai test in VM: NetworkManager lasciava "unmanaged" le schede
+  Ethernet (regola Ubuntu senza netplan), mancavano `squashfs-tools`/`rsync` (Recommends di Calamares),
+  il layout "cancella disco" non creava la partizione `/` senza `partitionLayout`, l'opzione
+  `--force-extra-removable` non esiste nel grub-install di Ubuntu (che fa già la copia di fallback).
+- In VM (QEMU TCG + llvmpipe) le superfici QML di Calamares a volte non si ridisegnano finché non
+  arriva un evento di input: da verificare su hardware reale.
