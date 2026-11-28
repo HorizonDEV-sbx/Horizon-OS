@@ -5,19 +5,19 @@ apt_install python3 python3-gi \
   python3-pyside6.qtcore python3-pyside6.qtgui python3-pyside6.qtqml python3-pyside6.qtquick \
   python3-pyside6.qtquickcontrols2 qml6-module-qtquick-controls qml6-module-qtquick-layouts \
   qml6-module-qtquick-templates qml6-module-qtqml-workerscript \
-  pkexec vulkan-tools dmidecode
+  qml6-module-qtquick-dialogs pkexec vulkan-tools dmidecode
 
 AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore; do
+for app in specsheet neo-diagnostics appstore updater; do
   mkdir -p "$H/apps/$app"
   rsync -a --exclude system --exclude '__pycache__' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
 install -m644 "$AP/common/python/horizon_common.py" "$H/python/"
-chmod 755 "$H"/apps/*/main.py "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py"
+chmod 755 "$H"/apps/*/main.py "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/updater/engine.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
 
 # Comandi
@@ -36,7 +36,9 @@ EOF
 wrapper horizon-specsheet            /usr/lib/horizon/apps/specsheet/main.py
 wrapper horizon-neo-diagnostics-gui  /usr/lib/horizon/apps/neo-diagnostics/main.py
 wrapper horizon-appstore             /usr/lib/horizon/apps/appstore/main.py
+wrapper horizon-update-gui           /usr/lib/horizon/apps/updater/main.py
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
+ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 
 # Voci di menu e icone
 install -m644 "$AP"/desktop/*.desktop "$CHROOT/usr/share/applications/"
@@ -52,8 +54,18 @@ in_chroot gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || tr
 install -m644 "$AP"/neo-diagnostics/system/*.service "$AP"/neo-diagnostics/system/*.timer \
                "$AP"/appstore/system/*.service "$AP"/appstore/system/*.timer "$CHROOT/etc/systemd/system/"
 mkdir -p "$CHROOT/usr/share/polkit-1/actions"
-install -m644 "$AP"/neo-diagnostics/system/*.policy "$AP"/appstore/system/*.policy "$CHROOT/usr/share/polkit-1/actions/"
+install -m644 "$AP"/neo-diagnostics/system/*.policy "$AP"/appstore/system/*.policy "$AP"/updater/system/*.policy \
+  "$CHROOT/usr/share/polkit-1/actions/"
 in_chroot systemctl enable horizon-neo-diagnostics.timer horizon-flatpak-appstream.timer
+
+# Aggiornamenti: chiave pubblica, unità utente (notifica), cartella ~/Aggiornamenti
+mkdir -p "$CHROOT/usr/share/horizon/keys" "$CHROOT/usr/lib/systemd/user" "$CHROOT/usr/share/user-tmpfiles.d" \
+         "$CHROOT/etc/skel/Aggiornamenti"
+install -m644 "$SRC/config/keys/horizon-update.pub" "$CHROOT/usr/share/horizon/keys/"
+install -m644 "$AP"/updater/system/horizon-update-*.{path,service} "$CHROOT/usr/lib/systemd/user/"
+install -m644 "$AP/updater/system/horizon-tmpfiles.conf" "$CHROOT/usr/share/user-tmpfiles.d/horizon.conf"
+printf '[Desktop Entry]\nIcon=horizon-update\n' > "$CHROOT/etc/skel/Aggiornamenti/.directory"
+in_chroot systemctl --global enable horizon-update-watch.path horizon-update-login.service
 
 # Profili hardware Neo (Fase 7)
 if [[ -d "$SRC/neo" ]]; then

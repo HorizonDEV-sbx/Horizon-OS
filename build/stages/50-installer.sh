@@ -15,6 +15,7 @@ install -m644 "$I/calamares/settings.conf" "$CHROOT/etc/calamares/settings.conf"
 install -m644 "$I"/calamares/modules/*.conf "$CHROOT/etc/calamares/modules/"
 install -m644 "$I"/calamares/branding/horizon/* "$CHROOT/etc/calamares/branding/horizon/"
 BR=$CHROOT/etc/calamares/branding/horizon
+sed -i "s/@VERSION@/$HORIZON_VERSION/g; s/@SHORT@/${HORIZON_VERSION%.*}/g" "$BR/branding.desc"
 LOGO_SVG=$(ls "$SRC/branding/assets/logo.svg" 2>/dev/null || echo "$SRC/branding/assets/PLACEHOLDER-logo.svg")
 rsvg-convert -w 256 -h 256 -o "$BR/logo.png" "$LOGO_SVG"
 install -m644 "$CHROOT/usr/share/wallpapers/Horizon/contents/images/wallpaper.jpg" "$BR/wallpaper.jpg"

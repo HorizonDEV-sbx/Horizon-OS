@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Horizon OS</vendor>
+  <action id="org.horizon.update.apply">
+    <description>Installare un aggiornamento di Horizon OS</description>
+    <message>Per installare l'aggiornamento di Horizon OS serve la password di amministratore</message>
+    <icon_name>horizon-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/horizon/apps/updater/engine.py</annotate>
+  </action>
+</policyconfig>

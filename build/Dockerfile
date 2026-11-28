@@ -10,6 +10,7 @@ RUN sed -i 's/^Components: main$/Components: main restricted universe multiverse
       grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed \
       ovmf rsync zstd file \
       librsvg2-bin fonts-dejavu-core python3-minimal \
+      apt-utils openssl python3-pil \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

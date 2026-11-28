@@ -7,7 +7,7 @@ PLATFORM := linux/amd64
 RUN      := docker run --rm --privileged --platform $(PLATFORM) \
             -v "$(CURDIR)":/src -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: emulation firmware builder iso iso-clean stage shell test-uefi test-sb test-bios test-desktop test-splash clean
+.PHONY: emulation firmware builder iso iso-clean stage shell update-key update-test test-uefi test-sb test-bios test-desktop test-splash test-unit clean
 
 HOST_ARCH := $(shell uname -m)
 
@@ -36,6 +36,18 @@ iso-clean: builder      ## build da zero
 stage: builder          ## es: make stage FROM=90 TO=95
 	$(RUN) $(FROM) $(TO)
 
+update-key: builder     ## crea la chiave di firma degli aggiornamenti (una volta sola; keys/ NON va in git)
+	@mkdir -p keys config/keys
+	docker run --rm --platform $(PLATFORM) --entrypoint sh -v "$(CURDIR)":/src $(IMAGE) -c '\
+	  [ -f /src/keys/horizon-update.key ] || openssl genpkey -algorithm ed25519 -out /src/keys/horizon-update.key; \
+	  chmod 600 /src/keys/horizon-update.key; \
+	  openssl pkey -in /src/keys/horizon-update.key -pubout -out /src/config/keys/horizon-update.pub'
+	@echo "[horizon] chiave privata: keys/horizon-update.key (fanne una copia di sicurezza)"
+
+update-test: builder    ## ISO di aggiornamento di prova, es: make update-test VERSION=0.2.1-test
+	docker run --rm --privileged --platform $(PLATFORM) -e VERSION_OVERRIDE=$(VERSION) \
+	  -v "$(CURDIR)":/src -v $(VOLUME):/work $(IMAGE) 85 97
+
 shell: builder
 	docker run --rm -it --privileged --platform $(PLATFORM) --entrypoint bash \
 	  -v "$(CURDIR)":/src -v $(VOLUME):/work $(IMAGE)
@@ -60,6 +72,9 @@ test-splash:            ## screenshot di GRUB, Plymouth e desktop con la voce pr
 
 test-bios:
 	python3 tests/qemu-boot.py --mode bios
+
+test-unit:              ## test unitari (Neo Diagnostics, profili Neo, aggiornamenti)
+	for t in tests/test_*.py; do python3 $$t || exit 1; done
 
 clean:
 	docker volume rm -f $(VOLUME); rm -rf out/*

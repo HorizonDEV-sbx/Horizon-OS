@@ -1,0 +1,6 @@
+# Unità abilitate da horizon-os-core (solo la prima volta che compaiono). "user " = unità utente globale.
+horizon-neo-diagnostics.timer
+horizon-flatpak-appstream.timer
+horizon-neo-profile.service
+user horizon-update-watch.path
+user horizon-update-login.service

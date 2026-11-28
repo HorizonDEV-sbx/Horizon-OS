@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""Aggiornamenti di Horizon OS da ISO di aggiornamento (offline, firmate).
+
+  horizon-update status [--json]              versione installata e cronologia
+  horizon-update scan [--json]                cerca le ISO nelle cartelle note (vedi SEARCH_DIRS)
+  horizon-update info FILE.iso [--json]       legge e verifica una ISO senza installarla
+  sudo horizon-update apply FILE.iso          installa (stampa PROGRESS/DONE/ERROR per l'app)
+  horizon-update notify                       notifica sul desktop se c'è un aggiornamento nuovo
+
+Formato della ISO (generata da build/stages/97-update-iso.sh):
+  /horizon-update.json   versione, versione minima di partenza, note, pacchetti da installare/rimuovere
+  /SHA256SUMS            hash di tutti gli altri file
+  /SHA256SUMS.sig        firma Ed25519 di SHA256SUMS (chiave pubblica: KEY)
+  /repo/                 repository APT (pacchetti .deb + Packages.gz)
+  /scripts/post-update   script eseguito come root dopo i pacchetti
+  /tools/horizon-update  copia di questo programma (per aggiornare versioni senza l'app)
+Il volume ha application ID "HORIZON-OS-UPDATE <versione> FROM <minima>": la ricerca legge solo
+quello (settore 16), senza montare nulla.
+"""
+import argparse
+import datetime
+import glob
+import hashlib
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+KEY = "/usr/share/horizon/keys/horizon-update.pub"
+STATE = "/var/lib/horizon"
+HISTORY = f"{STATE}/update-history.jsonl"
+LOG = "/var/log/horizon/update.log"
+WORKDIR = "/run/horizon-update"
+APP_ID = "HORIZON-OS-UPDATE"
+SECTOR = 2048
+ENV = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C", "LANG": "C",
+       "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
+
+
+# ------------------------------------------------------------------ versioni
+def vtuple(v):
+    """'0.2.0' -> (0, 2, 0); '0.2.1-test' -> (0, 2, 1, -1, 'test') (una pre-release viene prima)."""
+    m = re.match(r"^(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.]+))?$", (v or "").strip())
+    if not m:
+        return (0,)
+    nums = tuple(int(x) for x in m.group(1).split("."))
+    nums += (0,) * (3 - len(nums))
+    return nums + ((-1, m.group(2)) if m.group(2) else (0,))
+
+
+def current_version(root="/"):
+    for path in ("etc/os-release", "usr/lib/os-release"):
+        try:
+            for line in open(os.path.join(root, path), encoding="utf-8"):
+                if line.startswith("VERSION_ID="):
+                    return line.split("=", 1)[1].strip().strip('"')
+        except OSError:
+            pass
+    return "0"
+
+
+# ------------------------------------------------------------------ lettura ISO senza montarla
+def _read(f, lba, size):
+    f.seek(lba * SECTOR)
+    return f.read(size)
+
+
+def iso_header(path):
+    """(volume_id, application_id) dal Primary Volume Descriptor, o None se non è una ISO."""
+    try:
+        with open(path, "rb") as f:
+            pvd = _read(f, 16, SECTOR)
+    except OSError:
+        return None
+    if len(pvd) < SECTOR or pvd[0] != 1 or pvd[1:6] != b"CD001":
+        return None
+    return pvd[40:72].decode("ascii", "replace").strip(), pvd[574:702].decode("ascii", "replace").strip()
+
+
+def parse_app_id(app_id):
+    m = re.match(rf"^{APP_ID} (\S+) FROM (\S+)", app_id or "")
+    # ISO9660 salva l'application ID in maiuscolo: "0.2.1-TEST" -> "0.2.1-test"
+    return (m.group(1).lower(), m.group(2).lower()) if m else None
+
+
+def iso_files(path, names):
+    """Legge alcuni file della radice della ISO (albero Joliet, poi ISO9660) -> {nome: bytes}."""
+    out = {}
+    with open(path, "rb") as f:
+        roots = []
+        for lba in range(16, 32):
+            vd = _read(f, lba, SECTOR)
+            if len(vd) < SECTOR or vd[1:6] != b"CD001" or vd[0] == 255:
+                break
+            joliet = vd[0] == 2 and vd[88:91] in (b"%/@", b"%/C", b"%/E")
+            if vd[0] == 1 or joliet:
+                rec = vd[156:190]
+                roots.append((joliet, int.from_bytes(rec[2:6], "little"), int.from_bytes(rec[10:14], "little")))
+        roots.sort(key=lambda r: not r[0])          # Joliet per primo: nomi completi
+        for joliet, lba, size in roots:
+            data, i = _read(f, lba, size), 0
+            while i < len(data):
+                ln = data[i]
+                if ln == 0:                          # i record non attraversano i settori
+                    i = (i // SECTOR + 1) * SECTOR
+                    continue
+                rec = data[i:i + ln]
+                nl = rec[32]
+                raw = rec[33:33 + nl]
+                name = raw.decode("utf-16-be", "replace") if joliet else raw.decode("ascii", "replace")
+                name = name.split(";")[0].rstrip(".").lower()
+                if name in names and name not in out and not rec[25] & 2:
+                    out[name] = _read(f, int.from_bytes(rec[2:6], "little"), int.from_bytes(rec[10:14], "little"))
+                i += ln
+            if len(out) == len(names):
+                break
+    return out
+
+
+def verify_signature(sums, sig, key=None):
+    """True se sig è una firma Ed25519 valida di sums con la chiave pubblica di Horizon."""
+    key = key or KEY
+    if not (os.path.exists(key) and shutil.which("openssl")):
+        return False
+    with tempfile.TemporaryDirectory() as d:
+        a, b = os.path.join(d, "sums"), os.path.join(d, "sig")
+        open(a, "wb").write(sums)
+        open(b, "wb").write(sig)
+        p = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", key, "-rawin",
+                            "-in", a, "-sigfile", b], capture_output=True)
+        return p.returncode == 0
+
+
+def parse_sums(text):
+    sums = {}
+    for line in text.splitlines():
+        m = re.match(r"^([0-9a-f]{64}) [ *](?:\./)?(.+)$", line.strip())
+        if m:
+            sums[m.group(2)] = m.group(1)
+    return sums
+
+
+def describe(path, deep=True):
+    """Informazioni su una ISO di aggiornamento (o None se non lo è)."""
+    hdr = iso_header(path)
+    ids = parse_app_id(hdr[1]) if hdr else None
+    if not ids:
+        return None
+    version, minimum = ids
+    cur = current_version()
+    info = {"path": path, "file": os.path.basename(path), "dir": os.path.dirname(path),
+            "size": os.path.getsize(path), "version": version, "min_version": minimum,
+            "current": cur, "notes": [], "date": "", "verified": None}
+    if vtuple(version) <= vtuple(cur):
+        info["state"] = "installed"
+    elif vtuple(cur) < vtuple(minimum):
+        info["state"] = "incompatible"
+    else:
+        info["state"] = "available"
+    if deep:
+        try:
+            files = iso_files(path, {"horizon-update.json", "sha256sums", "sha256sums.sig"})
+            man = json.loads(files["horizon-update.json"])
+            info.update({k: man.get(k, info.get(k)) for k in ("notes", "date", "packages", "kernel", "title")})
+            sums = parse_sums(files["sha256sums"].decode())
+            ok_manifest = sums.get("horizon-update.json") == hashlib.sha256(files["horizon-update.json"]).hexdigest()
+            info["verified"] = ok_manifest and verify_signature(files["sha256sums"], files["sha256sums.sig"])
+        except (KeyError, ValueError, OSError):
+            info["verified"] = False
+    return info
+
+
+# ------------------------------------------------------------------ dove cercare
+def user_home():
+    """La home dell'utente anche quando giriamo come root tramite pkexec/sudo."""
+    uid = os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID")
+    if uid:
+        try:
+            return pwd.getpwuid(int(uid)).pw_dir, pwd.getpwuid(int(uid)).pw_name
+        except (KeyError, ValueError):
+            pass
+    return os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_name
+
+
+def xdg_download(home):
+    try:
+        for line in open(os.path.join(home, ".config", "user-dirs.dirs"), encoding="utf-8"):
+            m = re.match(r'XDG_DOWNLOAD_DIR="(.+)"', line.strip())
+            if m:
+                return m.group(1).replace("$HOME", home)
+    except OSError:
+        pass
+    return None
+
+
+def search_dirs():
+    """Cartelle in cui l'app cerca le ISO di aggiornamento, nell'ordine."""
+    home, user = user_home()
+    dirs = [os.path.join(home, "Aggiornamenti")]
+    for d in (xdg_download(home), os.path.join(home, "Scaricati"), os.path.join(home, "Downloads")):
+        if d and d not in dirs:
+            dirs.append(d)                       # LocalSend salva qui i file ricevuti
+    for base in (f"/media/{user}", f"/run/media/{user}"):  # chiavette USB (e la loro cartella Aggiornamenti)
+        for m in sorted(glob.glob(os.path.join(base, "*"))):
+            dirs += [m, os.path.join(m, "Aggiornamenti")]
+    dirs.append(os.path.join(STATE, "updates"))
+    return dirs
+
+
+def scan(deep=True):
+    found, seen = [], set()
+    for d in search_dirs():
+        for p in sorted(glob.glob(os.path.join(glob.escape(d), "*.[iI][sS][oO]"))):
+            rp = os.path.realpath(p)
+            if rp in seen or not os.path.isfile(rp):
+                continue
+            seen.add(rp)
+            info = describe(p, deep)
+            if info:
+                found.append(info)
+    found.sort(key=lambda i: vtuple(i["version"]), reverse=True)
+    return found
+
+
+def history():
+    runs = []
+    try:
+        for line in open(HISTORY, encoding="utf-8"):
+            try:
+                runs.append(json.loads(line))
+            except ValueError:
+                pass
+    except OSError:
+        pass
+    return list(reversed(runs))
+
+
+# ------------------------------------------------------------------ installazione (root)
+class Fail(Exception):
+    pass
+
+
+def say(*parts):
+    print(*parts, flush=True)
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {' '.join(str(p) for p in parts)}\n")
+    except OSError:
+        pass
+
+
+def progress(pct, msg):
+    say("PROGRESS", int(pct), msg)
+
+
+def sh(cmd, check=True, **kw):
+    p = subprocess.run(cmd, env=ENV, capture_output=True, text=True, **kw)
+    if check and p.returncode != 0:
+        tail = (p.stderr or p.stdout).strip().splitlines()
+        raise Fail(f"{cmd[0]}: {tail[-1] if tail else 'errore ' + str(p.returncode)}")
+    return p
+
+
+def apt_opts(lists):
+    return ["-o", f"Dir::Etc::SourceList={WORKDIR}/sources.list",
+            "-o", f"Dir::Etc::SourceParts={WORKDIR}/sources.list.d",
+            "-o", f"Dir::State::Lists={lists}",
+            "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=",
+            "-o", "APT::Get::List-Cleanup=false",
+            "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+            "-o", "APT::Install-Recommends=false"]
+
+
+def apt_run(args, opts, base, span, label):
+    """apt-get con APT::Status-Fd per la barra di avanzamento."""
+    r, w = os.pipe()
+    cmd = ["apt-get", "-y", "-q", "-o", f"APT::Status-Fd={w}"] + opts + args
+    p = subprocess.Popen(cmd, env=ENV, pass_fds=(w,), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    os.close(w)
+    with os.fdopen(r) as status:
+        for line in status:
+            f = line.strip().split(":", 3)
+            if len(f) == 4 and f[0] == "pmstatus":
+                progress(base + float(f[2]) * span / 100, f"{label}: {f[3]}")
+    out = p.stdout.read()
+    with open(LOG, "a", encoding="utf-8") as lf:
+        lf.write(out)
+    if p.wait() != 0:
+        errs = [l for l in out.splitlines() if l.startswith(("E:", "dpkg:"))]
+        raise Fail(errs[-1] if errs else f"apt-get {args[0]} non riuscito")
+
+
+def simulate(args, opts):
+    out = sh(["apt-get", "-s", "-q"] + opts + args).stdout
+    removes = re.findall(r"^Remv (\S+)", out, re.M)
+    changes = len(re.findall(r"^(Inst|Remv) ", out, re.M))
+    return removes, changes
+
+
+def verify_tree(mnt, trust_iso_key):
+    sums_raw = open(os.path.join(mnt, "SHA256SUMS"), "rb").read()
+    sig = open(os.path.join(mnt, "SHA256SUMS.sig"), "rb").read()
+    key = KEY
+    if not os.path.exists(key):
+        if not trust_iso_key:
+            raise Fail("questo sistema non ha la chiave degli aggiornamenti: usa --trust-iso-key "
+                       "solo con ISO generate da te (vedi docs/UPDATES.md)")
+        key = os.path.join(mnt, "tools", "horizon-update.pub")
+        say("ATTENZIONE: firma verificata con la chiave contenuta nella ISO (--trust-iso-key)")
+    if not shutil.which("openssl"):
+        if not trust_iso_key:
+            raise Fail("openssl non disponibile: impossibile verificare la firma")
+        say("ATTENZIONE: openssl assente, controllo solo gli hash (--trust-iso-key)")
+    elif not verify_signature(sums_raw, sig, key):
+        raise Fail("firma non valida: la ISO non è stata creata da Horizon OS o è stata modificata")
+    sums = parse_sums(sums_raw.decode())
+    present = set()
+    for dp, _dn, fn in os.walk(mnt):
+        for n in fn:
+            rel = os.path.relpath(os.path.join(dp, n), mnt)
+            if rel not in ("SHA256SUMS", "SHA256SUMS.sig", "boot.catalog"):
+                present.add(rel)
+    extra = present - set(sums)
+    if extra:
+        raise Fail(f"file non firmati nella ISO: {', '.join(sorted(extra)[:3])}")
+    total = sum(os.path.getsize(os.path.join(mnt, r)) for r in sums if os.path.exists(os.path.join(mnt, r))) or 1
+    done = 0
+    for rel, want in sums.items():
+        p = os.path.join(mnt, rel)
+        if not os.path.isfile(p):
+            raise Fail(f"file mancante nella ISO: {rel}")
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+                done += len(chunk)
+                progress(3 + 22 * done / total, "Verifica dell'integrità")
+        if h.hexdigest() != want:
+            raise Fail(f"file danneggiato: {rel} (copia di nuovo la ISO)")
+
+
+def apply(path, force=False, trust_iso_key=False):
+    if os.geteuid() != 0:
+        raise Fail("servono i privilegi di amministratore")
+    path = os.path.realpath(path)
+    if not (os.path.isfile(path) and path.lower().endswith(".iso")):
+        raise Fail("file non valido")
+    hdr = iso_header(path)
+    ids = parse_app_id(hdr[1]) if hdr else None
+    if not ids:
+        raise Fail("non è una ISO di aggiornamento di Horizon OS")
+    cur = current_version()
+    if vtuple(ids[0]) <= vtuple(cur) and not force:
+        raise Fail(f"Horizon OS {ids[0]} è già installato (versione attuale {cur})")
+    if vtuple(cur) < vtuple(ids[1]):
+        raise Fail(f"questo aggiornamento richiede almeno la versione {ids[1]} (attuale {cur})")
+
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    say(f"=== aggiornamento {cur} -> {ids[0]} da {path}")
+    # Un aggiornamento interrotto a metà è peggio di uno lento: ignoriamo la chiusura dell'app
+    for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+        signal.signal(s, signal.SIG_IGN)
+
+    mnt = os.path.join(WORKDIR, "iso")
+    lists = os.path.join(WORKDIR, "lists")
+    shutil.rmtree(WORKDIR, ignore_errors=True) if not os.path.ismount(mnt) else None
+    os.makedirs(mnt, exist_ok=True)
+    os.makedirs(os.path.join(lists, "partial"), exist_ok=True)
+    os.makedirs(os.path.join(WORKDIR, "sources.list.d"), exist_ok=True)
+    started = datetime.datetime.now().isoformat(timespec="seconds")
+    progress(1, "Apertura della ISO")
+    if os.path.ismount(mnt):
+        sh(["umount", mnt], check=False)
+    sh(["mount", "-o", "loop,ro,nodev,nosuid", path, mnt])
+    try:
+        verify_tree(mnt, trust_iso_key)
+        man = json.load(open(os.path.join(mnt, "horizon-update.json"), encoding="utf-8"))
+        if str(man.get("version", "")).lower() != ids[0]:
+            raise Fail("intestazione e contenuto della ISO non corrispondono")
+        with open(os.path.join(WORKDIR, "sources.list"), "w") as f:
+            f.write(f"deb [trusted=yes] file:{mnt}/repo ./\n")   # integrità già verificata con la firma
+        opts = apt_opts(lists)
+
+        progress(26, "Preparazione dei pacchetti")
+        if shutil.which("fuser") and subprocess.run(["fuser", "/var/lib/dpkg/lock-frontend"],
+                                                    capture_output=True).returncode == 0:
+            raise Fail("un altro programma sta installando software: riprova fra qualche minuto")
+        sh(["dpkg", "--configure", "-a"], check=False)
+        sh(["apt-get", "-q", "update"] + opts)
+
+        installed = set(sh(["dpkg-query", "-W", "-f=${Package}\\n"]).stdout.split())
+        want = [p for p in man.get("install", []) if p not in installed]
+        core = man.get("core_package")
+        if core:
+            want.append(core)
+        allowed = set(man.get("remove", []))
+        removes = []
+        for args in (["dist-upgrade"], ["install"] + want if want else None):
+            if args:
+                r, _ = simulate(args, opts)
+                removes += [p for p in r if p not in allowed]
+        if removes:
+            raise Fail("l'aggiornamento rimuoverebbe pacchetti installati: " + ", ".join(sorted(set(removes))[:8]))
+
+        apt_run(["dist-upgrade"], opts, 28, 42, "Aggiornamento")
+        if want:
+            apt_run(["install"] + want, opts, 70, 15, "Nuovi componenti")
+        gone = [p for p in man.get("remove", []) if p in installed]
+        if gone:
+            apt_run(["purge"] + gone, opts, 85, 4, "Rimozione")
+
+        post = os.path.join(mnt, "scripts", "post-update")
+        if os.path.exists(post):
+            progress(90, "Configurazione finale (avvio e driver)")
+            p = subprocess.run(["bash", post, ids[0]], env=ENV, capture_output=True, text=True)
+            with open(LOG, "a", encoding="utf-8") as lf:
+                lf.write(p.stdout + p.stderr)
+            if p.returncode != 0:
+                raise Fail("configurazione finale non riuscita (dettagli in " + LOG + ")")
+        new = current_version()
+        os.makedirs(STATE, exist_ok=True)
+        with open(HISTORY, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"date": started, "from": cur, "to": new, "file": os.path.basename(path),
+                                "ok": True}, ensure_ascii=False) + "\n")
+        open("/run/reboot-required", "w").write("*** Riavvio necessario per completare l'aggiornamento ***\n")
+        say(f"=== completato: ora Horizon OS {new}")
+    except Fail as e:
+        os.makedirs(STATE, exist_ok=True)
+        with open(HISTORY, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"date": started, "from": cur, "to": ids[0], "file": os.path.basename(path),
+                                "ok": False, "error": str(e)}, ensure_ascii=False) + "\n")
+        raise
+    finally:
+        subprocess.run(["umount", mnt], capture_output=True)
+        shutil.rmtree(WORKDIR, ignore_errors=True)
+
+
+# ------------------------------------------------------------------ notifica sul desktop (utente)
+def notify():
+    avail = [i for i in scan(deep=False) if i["state"] == "available"]
+    if not avail:
+        return 0
+    best = avail[0]
+    state_dir = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "horizon")
+    mark = os.path.join(state_dir, "update-notified")
+    key = f"{best['version']} {best['path']}"
+    try:
+        if open(mark).read().strip() == key:
+            return 0
+    except OSError:
+        pass
+    os.makedirs(state_dir, exist_ok=True)
+    open(mark, "w").write(key + "\n")
+    try:
+        import gi
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio, GLib
+    except (ImportError, ValueError):
+        return 0
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    loop = GLib.MainLoop()
+    nid = bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                        "org.freedesktop.Notifications", "Notify",
+                        GLib.Variant("(susssasa{sv}i)", ("Aggiornamenti", 0, "horizon-update",
+                                     f"Horizon OS {best['version']} disponibile",
+                                     f"Trovato {best['file']}. Apri Aggiornamenti per installarlo.",
+                                     ["default", "Apri", "open", "Apri Aggiornamenti"],
+                                     {"desktop-entry": GLib.Variant("s", "org.horizon.update")}, 0)),
+                        GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, -1, None).unpack()[0]
+
+    def on_signal(_c, _s, _p, _i, name, params):
+        if name == "ActionInvoked" and params[0] == nid:
+            subprocess.Popen(["horizon-update-gui"], start_new_session=True)
+            loop.quit()
+        elif name == "NotificationClosed" and params[0] == nid:
+            loop.quit()
+    bus.signal_subscribe(None, "org.freedesktop.Notifications", None, "/org/freedesktop/Notifications",
+                         None, Gio.DBusSignalFlags.NONE, on_signal)
+    GLib.timeout_add_seconds(600, loop.quit)
+    loop.run()
+    return 0
+
+
+# ------------------------------------------------------------------ CLI
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="horizon-update", description="Aggiornamenti di Horizon OS da ISO")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("status"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("scan"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("info"); p.add_argument("iso"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("apply"); p.add_argument("iso"); p.add_argument("--force", action="store_true")
+    p.add_argument("--trust-iso-key", action="store_true",
+                   help="per sistemi senza la chiave (es. 0.1.0): usa la chiave inclusa nella ISO")
+    sub.add_parser("notify")
+    sub.add_parser("dirs")
+    a = ap.parse_args(argv)
+
+    if a.cmd == "status":
+        data = {"version": current_version(), "history": history(), "dirs": search_dirs()}
+        print(json.dumps(data, ensure_ascii=False, indent=1) if a.json
+              else f"Horizon OS {data['version']}\n" + "\n".join(
+                  f"  {h['date']}  {h['from']} -> {h['to']}  {'ok' if h['ok'] else 'ERRORE: ' + h.get('error', '')}"
+                  for h in data["history"]))
+    elif a.cmd == "dirs":
+        print("\n".join(search_dirs()))
+    elif a.cmd == "scan":
+        res = scan()
+        if a.json:
+            print(json.dumps(res, ensure_ascii=False))
+        else:
+            for i in res:
+                print(f"{i['version']:10} {i['state']:12} {'firmata' if i['verified'] else 'NON VERIFICATA':14} {i['path']}")
+            if not res:
+                print("Nessuna ISO di aggiornamento trovata in:\n  " + "\n  ".join(search_dirs()[:3]))
+    elif a.cmd == "info":
+        i = describe(a.iso)
+        if not i:
+            print("Non è una ISO di aggiornamento di Horizon OS", file=sys.stderr)
+            return 1
+        print(json.dumps(i, ensure_ascii=False, indent=None if a.json else 1))
+    elif a.cmd == "notify":
+        return notify()
+    elif a.cmd == "apply":
+        if not os.environ.get("HZ_INHIBITED") and shutil.which("systemd-inhibit") and os.geteuid() == 0:
+            os.environ["HZ_INHIBITED"] = "1"   # niente sospensione o spegnimento durante l'aggiornamento
+            os.execvp("systemd-inhibit", ["systemd-inhibit", "--what=shutdown:sleep:idle",
+                                          "--who=Horizon OS", "--why=Aggiornamento del sistema in corso",
+                                          sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
+        try:
+            apply(a.iso, a.force, a.trust_iso_key)
+        except Fail as e:
+            say("ERROR", e)
+            return 1
+        progress(100, "Completato")
+        say("DONE")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

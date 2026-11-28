@@ -1,0 +1,14 @@
+[Unit]
+Description=Horizon OS: controllo delle ISO di aggiornamento (Aggiornamenti, Scaricati, USB)
+
+[Path]
+PathChanged=%h/Aggiornamenti
+PathChanged=%h/Scaricati
+PathChanged=%h/Downloads
+PathChanged=/media/%u
+MakeDirectory=no
+TriggerLimitIntervalSec=30
+TriggerLimitBurst=3
+
+[Install]
+WantedBy=default.target

@@ -10,6 +10,8 @@ tzdata
 keyboard-configuration
 console-setup
 ca-certificates
+# verifica della firma delle ISO di aggiornamento (Ed25519)
+openssl
 gnupg
 curl
 less

@@ -1,6 +1,9 @@
 # Stage 90: pulizia del chroot e creazione del filesystem live (squashfs)
 chroot_mount
 in_chroot apt-get -y autoremove --purge
+# I .deb scaricati servono alla ISO di aggiornamento (stage 97): li conserviamo fuori dal chroot
+mkdir -p "$WORK/debcache"
+cp -n "$CHROOT"/var/cache/apt/archives/*.deb "$WORK/debcache/" 2>/dev/null || true
 in_chroot apt-get clean
 
 # Verifica che nessun pacchetto bloccato sia finito dentro
@@ -19,6 +22,7 @@ done
 in_chroot update-initramfs -u -k all
 
 in_chroot dpkg-query -W --showformat='${Package} ${Version}\n' > "$WORK/filesystem.manifest"
+in_chroot apt-mark showmanual > "$WORK/manual.txt"
 chroot_umount
 
 rm -f "$CHROOT/usr/sbin/policy-rc.d"

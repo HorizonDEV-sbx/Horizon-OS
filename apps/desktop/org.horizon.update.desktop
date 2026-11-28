@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aggiornamenti
+GenericName=Aggiornamenti di sistema
+Comment=Installa le nuove versioni di Horizon OS dalle ISO di aggiornamento
+Exec=horizon-update-gui %f
+Icon=horizon-update
+Categories=System;Settings;
+Keywords=aggiornamento;aggiorna;update;iso;versione;

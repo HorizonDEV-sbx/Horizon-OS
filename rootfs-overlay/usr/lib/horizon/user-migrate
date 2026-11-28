@@ -1,0 +1,22 @@
+#!/bin/bash
+# Migrazioni della configurazione dell'utente dopo un aggiornamento di Horizon OS (gira all'accesso,
+# da horizon-update-login.service). Ogni passo gira una sola volta per utente.
+state=${XDG_STATE_HOME:-$HOME/.local/state}/horizon
+mkdir -p "$state"
+done_step() { [[ -e $state/migrated-$1 ]]; }
+mark() { touch "$state/migrated-$1"; }
+
+# 0.2.0: pulsanti delle finestre in stile macOS. ~/.config/kdedefaults (scritto dal look-and-feel
+# della versione precedente) ha la precedenza su /etc/xdg: aggiorniamo la decorazione lì.
+if ! done_step 0.2.0-decoration; then
+  f=${XDG_CONFIG_HOME:-$HOME/.config}/kdedefaults/kwinrc
+  if [[ -f $f ]] && grep -q 'library=org.kde.breeze' "$f"; then
+    kwriteconfig6 --file "$f" --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae.v2
+    kwriteconfig6 --file "$f" --group org.kde.kdecoration2 --key theme __aurorae__svg__Horizon
+    kwriteconfig6 --file "$f" --group org.kde.kdecoration2 --key ButtonsOnLeft XIA
+    kwriteconfig6 --file "$f" --group org.kde.kdecoration2 --key ButtonsOnRight ""
+    qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  fi
+  mark 0.2.0-decoration
+fi
+exit 0

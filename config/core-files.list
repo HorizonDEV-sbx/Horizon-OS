@@ -1,0 +1,33 @@
+# File di Horizon OS impacchettati in horizon-os-core (build/mkcore.py, stage 85).
+# Glob relativi alla radice; "!glob" esclude. Inoltre lo stage 85 aggiunge da solo i file di
+# rootfs-overlay/ e branding/xdg/.
+usr/lib/horizon
+!usr/lib/horizon/installer*
+usr/share/horizon
+usr/bin/horizon-*
+usr/share/applications/org.horizon.*.desktop
+usr/local/share/applications/*.desktop
+usr/share/icons/hicolor/*/apps/horizon-*
+usr/share/pixmaps/horizon-logo.png
+usr/share/plymouth/themes/horizon
+etc/plymouth/plymouthd.conf
+usr/share/grub/themes/horizon
+etc/default/grub.d/50-horizon.cfg
+usr/share/color-schemes/HorizonDark.colors
+usr/share/plasma/look-and-feel/org.horizon.desktop
+usr/share/wallpapers/Horizon
+etc/gtk-3.0/settings.ini
+etc/gtk-4.0/settings.ini
+usr/share/sddm/themes/breeze/theme.conf.user
+var/lib/sddm/.config/kdeglobals
+etc/legal
+etc/systemd/system/horizon-*.service
+etc/systemd/system/horizon-*.timer
+usr/lib/systemd/user/horizon-*
+usr/share/user-tmpfiles.d/horizon.conf
+usr/share/polkit-1/actions/org.horizon.*.policy
+etc/udev/rules.d/60-horizon-iosched.rules
+etc/skel/Aggiornamenti
+!etc/casper.conf
+!usr/share/horizon/overrides*
+usr/share/aurorae/themes/Horizon

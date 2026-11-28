@@ -3,3 +3,5 @@ tests/firmware/
 tests/runs/
 *.qcow2
 .DS_Store
+/keys/
+__pycache__/

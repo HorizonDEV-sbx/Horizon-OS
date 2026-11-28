@@ -1,0 +1,9 @@
+[Unit]
+Description=Horizon OS: notifica di un aggiornamento disponibile
+After=plasma-workspace.target
+
+[Service]
+Type=simple
+# attende che la copia del file sia finita prima di leggerlo
+ExecStartPre=/bin/sleep 5
+ExecStart=/usr/bin/horizon-update notify

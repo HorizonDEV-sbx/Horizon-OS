@@ -1,0 +1,13 @@
+[Unit]
+Description=Horizon OS: controllo degli aggiornamenti all'accesso
+After=plasma-workspace.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/lib/horizon/user-migrate
+ExecStartPre=/bin/sleep 20
+ExecStart=/usr/bin/horizon-update notify
+
+[Install]
+WantedBy=plasma-workspace.target
