@@ -6,11 +6,11 @@
 | 1 | ISO minima: debootstrap + kernel + casper + shim/GRUB firmati | ✅ QEMU UEFI / SB / BIOS + hardware reale |
 | 2 | Debloat + Plasma 6 ridotto + misura RAM | ⚠️ VM 1143–1205 MiB (llvmpipe); hardware reale 1,9 GB (accettato dall'utente il 2026-11-28) |
 | 3 | Branding: Plymouth, GRUB, SDDM, tema #cc4df0, barra flottante semi-trasparente, widget | ✅ screenshot VM (`make test-splash`, `make test-desktop`) |
-| 4 | Installer Calamares (QML animato, selettore GPU, Essential/Tipica/MAX) | installazione in VM nelle 3 modalità |
-| 5 | Software base: Dolphin, Impostazioni, Console Attività, KDE Connect, LocalSend, Flatpak | avvio app |
-| 6 | Specsheet, Neo Diagnostics, App Store (Python + PySide6/QML) | test funzionali |
-| 7 | Profili Neo (rilevamento + ottimizzazioni) | test simulati; reali sull'hardware |
-| 8 | Collaudo e documentazione | checklist criteri di accettazione |
+| 4 | Installer Calamares (QML animato, selettore GPU, Essential/Tipica/MAX) | 🟡 installazione in VM nelle 3 modalità (MAX con Secure Boot) |
+| 5 | Software base: Dolphin, Impostazioni, Console Attività, KDE Connect, LocalSend, Flatpak | 🟡 pacchetti e voci di menu nel sistema installato |
+| 6 | Specsheet, Neo Diagnostics, App Store (Python + PySide6/QML) | 🟡 GUI e operazioni reali in VM + test unitari |
+| 7 | Profili Neo (rilevamento + ottimizzazioni) | 🟡 10 test unitari; ⬜ hardware Neo reale |
+| 8 | Collaudo e documentazione | ✅ docs/ACCEPTANCE.md, docs/NEO.md, README |
 
 ## Decisioni confermate (2026-11-27)
 

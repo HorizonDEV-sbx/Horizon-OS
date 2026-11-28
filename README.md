@@ -3,8 +3,8 @@
 Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Raccoon"):
 niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema viola `#cc4df0`.
 
-> Stato: **Fasi 4–5 — installer Calamares e software incluso**.
-> App custom (Specsheet, Neo Diagnostics, App Store) e profili Neo arrivano nelle fasi 6–7 (vedi `docs/PLAN.md`).
+> Stato: **Fasi 0–8 completate** (vedi `docs/PLAN.md` e `docs/ACCEPTANCE.md` per cosa è verificato e
+> cosa resta da verificare su hardware reale).
 
 ## Requisiti di build
 
@@ -51,6 +51,7 @@ build/
     35-apps.sh        LocalSend (deb ufficiale, sha256), nomi Horizon nel menu (Console Attività, ...)
     40-branding.sh    logo, Plymouth, tema GRUB, colori/aspetto Plasma, sfondo, SDDM, GTK
     50-installer.sh   Calamares, sessione kiosk dell'installer, script di installazione
+    60-horizon-apps.sh  Specsheet, Neo Diagnostics, App Store, profili hardware Neo
     90-squashfs.sh    pulizia + filesystem.squashfs
     95-iso.sh         ISO ibrida UEFI(Secure Boot)/BIOS con xorriso
   iso/grub.cfg        menu del supporto live (nessuna voce "Prova")
@@ -71,7 +72,12 @@ installer/
   bin/                script eseguiti durante l'installazione (driver, profili, finalize, efi-finish)
   profiles/           pacchetti APT e Flatpak di Tipica e MAX
   session/            sessione Wayland dell'installer + hook casper
-apps/                 Specsheet, Neo Diagnostics, App Store, profili Neo (Fasi 6–7)
+apps/
+  common/             modulo QML org.horizon.ui (tema, card, pulsanti) + funzioni Python comuni
+  specsheet/          Specsheet (specifiche del dispositivo)
+  neo-diagnostics/    motore di diagnosi/correzione + GUI + timer systemd + policy polkit
+  appstore/           App Store: catalogo curato, GUI, helper privilegiato (APT + Flatpak)
+neo/                  profili hardware Neo (rilevamento + ottimizzazioni), vedi docs/NEO.md
 tests/                test QEMU automatici
 docs/                 piano, immagine di riferimento dell'interfaccia
 ```
@@ -113,6 +119,30 @@ testo, comandi sulla console seriale).
 
 Impostazioni, File (Dolphin), Console Attività (Plasma System Monitor), KDE Connect, LocalSend,
 Konsole, Kate, Ark, Flatpak con Flathub.
+
+## App di Horizon OS
+
+| App | Comando | Cosa fa |
+|---|---|---|
+| **Specsheet** | `horizon-specsheet` (`--text` per l'output testuale) | sistema, CPU, RAM, GPU (driver, Vulkan), dischi, schermo, rete, audio, software; copia/esporta |
+| **Neo Diagnostics** | `horizon-neo-diagnostics-gui` / `horizon-neo-diagnostics [--fix]` | rileva e corregge i problemi; cronologia di cosa è stato corretto (docs/NEO.md) |
+| **App Store** | `horizon-appstore` | stile App Store: in evidenza, categorie, ricerca (catalogo + Flathub + APT), installa/rimuovi con avanzamento, aggiornamenti |
+
+Le app sono in Python 3 + PySide6/QML (`apps/`). Le operazioni privilegiate passano da `pkexec` con
+policy polkit dedicate (`org.horizon.appstore.manage`, `org.horizon.neo-diagnostics.fix`): l'helper
+dell'App Store accetta solo nomi di pacchetto/ID Flatpak validi. Il catalogo è
+`apps/appstore/catalog.json` (45 app, tutte verificate su Flathub/APT).
+
+Sviluppo rapido senza ricostruire la ISO: `python3 tests/dev-push.py`, poi servi `out/devpush/` con
+`python3 -m http.server 18765 --bind 127.0.0.1 --directory out/devpush` e nella VM
+`curl -s -o ~/i.sh http://10.0.2.2:18765/install.sh && sudo bash ~/i.sh`.
+
+Test unitari (girano anche su macOS):
+
+```bash
+python3 tests/test_neo_diagnostics.py
+python3 tests/test_neo_profile.py
+```
 
 ## Secure Boot
 
