@@ -1,0 +1,8 @@
+{
+  "id": "neo-starter", "label": "Neo Starter",
+  "hardware": "Intel Core i3 14ª gen · 16 GB DDR4 · SSD SATA 512 GB · grafica integrata",
+  "match": {"cpu": "Intel.*Core.*i3-14\\d{3}", "ram_gb": [14, 18], "storage": "sata-ssd", "gpu": "igpu"},
+  "cpu": {"governor": "powersave", "epp": "balance_performance"},
+  "sysctl": {"vm.vfs_cache_pressure": "50", "vm.dirty_background_ratio": "5", "vm.dirty_ratio": "10"},
+  "modprobe": "", "kernel_params": "", "environment": ""
+}

@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Horizon OS — profili hardware Neo.
+
+  neo-profile detect            rileva il profilo (JSON su stdout, non modifica nulla)
+  neo-profile apply             rileva e applica le ottimizzazioni (root; eseguito all'avvio)
+  neo-profile status            mostra il profilo attivo
+  opzioni: --root DIR (radice alternativa, per i test), --force PROFILO
+
+Rilevamento: 1) DMI/SMBIOS: se il produttore imposta product_name/board_name contenente
+"Neo Starter", "Neo Basic" o "Neo Pro" vale quello; 2) altrimenti euristica su CPU, RAM,
+disco di sistema e GPU (tutte le condizioni del profilo devono essere vere); 3) "generic".
+I profili Neo sono ottimizzazioni aggiuntive: non sono requisiti minimi.
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+PROFILE_DIR = os.environ.get("HORIZON_NEO_PROFILES", "/usr/lib/horizon/neo")
+ORDER = ["neo-pro", "neo-basic", "neo-starter"]
+
+
+class Sys:
+    """Accesso al sistema con radice sostituibile (test)."""
+    def __init__(self, root="/"):
+        self.root = root
+
+    def p(self, path):
+        return os.path.join(self.root, path.lstrip("/"))
+
+    def read(self, path, default=""):
+        try:
+            with open(self.p(path), encoding="utf-8", errors="replace") as f:
+                return f.read().strip()
+        except OSError:
+            return default
+
+    def write(self, path, value):
+        try:
+            with open(self.p(path), "w") as f:
+                f.write(value)
+            return True
+        except OSError:
+            return False
+
+    def lspci(self):
+        fake = self.p("lspci.txt")
+        if self.root != "/" or os.path.exists(fake):
+            return self.read("lspci.txt")
+        try:
+            return subprocess.run(["lspci", "-nn"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+
+    def root_disk(self):
+        if self.root != "/":
+            return self.read("root-disk.txt")
+        try:
+            src = subprocess.run(["findmnt", "-no", "SOURCE", "/"], capture_output=True, text=True).stdout.strip()
+            out = subprocess.run(["lsblk", "-no", "PKNAME", src], capture_output=True, text=True).stdout.split()
+            return out[0] if out else os.path.basename(src)
+        except OSError:
+            return ""
+
+
+def load_profiles():
+    profs = {}
+    for f in glob.glob(os.path.join(PROFILE_DIR, "*.json")):
+        with open(f, encoding="utf-8") as fh:
+            p = json.load(fh)
+        profs[p["id"]] = p
+    return profs
+
+
+def facts(s):
+    cpu = ""
+    for line in s.read("/proc/cpuinfo").splitlines():
+        if line.startswith("model name"):
+            cpu = line.split(":", 1)[1].strip()
+            break
+    mem_kb = 0
+    for line in s.read("/proc/meminfo").splitlines():
+        if line.startswith("MemTotal:"):
+            mem_kb = int(line.split()[1])
+    disk = s.root_disk()
+    if disk.startswith("nvme"):
+        storage = "nvme"
+    elif disk:
+        storage = "hdd" if s.read(f"/sys/block/{disk}/queue/rotational") == "1" else "sata-ssd"
+    else:
+        storage = "unknown"
+    gpus = [re.sub(r"^\S+ [^:]+: ", "", l) for l in s.lspci().splitlines()
+            if re.search(r"VGA compatible|3D controller|Display controller", l)]
+    dmi = " ".join(s.read(f"/sys/class/dmi/id/{k}") for k in ("sys_vendor", "product_name", "board_name"))
+    return {"cpu": cpu, "ram_gb": round(mem_kb / 1024 / 1024, 1), "storage": storage, "root_disk": disk,
+            "gpus": gpus, "dmi": dmi.strip()}
+
+
+def matches(rule, f):
+    if not rule:
+        return False, []
+    why = []
+    if "cpu" in rule:
+        if not re.search(rule["cpu"], f["cpu"]):
+            return False, []
+        why.append(f"CPU {f['cpu']}")
+    if "ram_gb" in rule:
+        lo, hi = rule["ram_gb"]
+        if not lo <= f["ram_gb"] <= hi:
+            return False, []
+        why.append(f"{f['ram_gb']:.0f} GB RAM")
+    if "storage" in rule:
+        if f["storage"] != rule["storage"]:
+            return False, []
+        why.append({"nvme": "SSD NVMe", "sata-ssd": "SSD SATA"}.get(f["storage"], f["storage"]))
+    if "gpu" in rule:
+        nvidia = [g for g in f["gpus"] if "[10de:" in g or "NVIDIA" in g]
+        if rule["gpu"] == "igpu":
+            if nvidia or not f["gpus"]:
+                return False, []
+            why.append("grafica integrata")
+        else:
+            if not any(rule["gpu"] in g for g in nvidia):
+                return False, []
+            why.append(rule["gpu"])
+    return True, why
+
+
+def detect(s, profiles, force=None):
+    f = facts(s)
+    if force:
+        return profiles[force], f"forzato ({force})", f
+    m = re.search(r"Neo\s*(Starter|Basic|Pro)", f["dmi"], re.I)
+    if m:
+        pid = "neo-" + m.group(1).lower()
+        if pid in profiles:
+            return profiles[pid], f"identificativo DMI: {f['dmi']}", f
+    for pid in ORDER:
+        if pid in profiles:
+            ok, why = matches(profiles[pid].get("match"), f)
+            if ok:
+                return profiles[pid], "hardware riconosciuto: " + ", ".join(why), f
+    return profiles["generic"], "hardware non corrispondente a un profilo Neo", f
+
+
+def write_if_changed(s, path, content):
+    """Scrive un file di configurazione persistente; True se è cambiato. Contenuto vuoto = rimuovi."""
+    full = s.p(path)
+    old = s.read(path, None)
+    if not content:
+        if old is not None:
+            os.remove(full)
+            return True
+        return False
+    if old == content.strip():
+        return False
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w") as fh:
+        fh.write(content if content.endswith("\n") else content + "\n")
+    return True
+
+
+def apply(s, prof, reason, f):
+    done, notes = [], []
+    cpu = prof.get("cpu", {})
+    cpus = glob.glob(s.p("/sys/devices/system/cpu/cpu[0-9]*/cpufreq"))
+    if cpu and cpus:
+        ok = 0
+        for c in cpus:
+            rel = "/" + os.path.relpath(c, s.root)
+            if "governor" in cpu:
+                s.write(f"{rel}/scaling_governor", cpu["governor"])
+            if "epp" in cpu and s.write(f"{rel}/energy_performance_preference", cpu["epp"]):
+                ok += 1
+        done.append(f"CPU: governor {cpu.get('governor', '-')}, EPP {cpu.get('epp', '-')} su {ok}/{len(cpus)} core")
+    elif cpu:
+        notes.append("CPU: cpufreq non disponibile (es. macchina virtuale)")
+    for key, val in prof.get("sysctl", {}).items():
+        if s.write("/proc/sys/" + key.replace(".", "/"), val):
+            done.append(f"sysctl {key}={val}")
+    reboot = False
+    reboot |= write_if_changed(s, "/etc/modprobe.d/horizon-neo.conf", prof.get("modprobe", ""))
+    kp = prof.get("kernel_params", "")
+    grub = f'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {kp}"' if kp else ""
+    grub_changed = write_if_changed(s, "/etc/default/grub.d/60-horizon-neo.cfg",
+                                    ("# Horizon OS — parametri del profilo " + prof["label"] + "\n" + grub) if grub else "")
+    env_changed = write_if_changed(s, "/etc/environment.d/90-horizon-neo.conf", prof.get("environment", ""))
+    if s.root == "/":
+        if grub_changed:
+            subprocess.run(["update-grub"], capture_output=True)
+        if reboot:
+            subprocess.run(["update-initramfs", "-u"], capture_output=True)
+        for svc in prof.get("services", []):
+            subprocess.run(["systemctl", "enable", svc], capture_output=True)
+    reboot |= grub_changed
+    if reboot or env_changed:
+        notes.append("configurazione persistente aggiornata: riavvia per applicarla del tutto")
+    state = {"profile": prof["id"], "label": prof["label"], "hardware": prof.get("hardware", ""),
+             "reason": reason, "facts": f, "applied": True, "actions": done, "notes": notes,
+             "reboot_required": bool(reboot or env_changed)}
+    os.makedirs(s.p("/run/horizon"), exist_ok=True)
+    with open(s.p("/run/horizon/neo-profile.json"), "w") as fh:
+        json.dump(state, fh, ensure_ascii=False, indent=2)
+    marker = s.p("/run/horizon/neo-pc")
+    if prof["id"] != "generic":
+        open(marker, "w").close()
+    elif os.path.exists(marker):
+        os.remove(marker)
+    return state
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("action", choices=["detect", "apply", "status"])
+    ap.add_argument("--root", default="/")
+    ap.add_argument("--force")
+    a = ap.parse_args()
+    s = Sys(a.root)
+    if a.action == "status":
+        print(s.read("/run/horizon/neo-profile.json", "{}"))
+        return 0
+    profiles = load_profiles()
+    prof, reason, f = detect(s, profiles, a.force)
+    if a.action == "detect":
+        print(json.dumps({"profile": prof["id"], "label": prof["label"], "reason": reason, "facts": f},
+                         ensure_ascii=False, indent=2))
+        return 0
+    if a.root == "/" and os.geteuid() != 0:
+        sys.exit("apply richiede i privilegi di amministratore")
+    st = apply(s, prof, reason, f)
+    print(f"{st['label']} — {reason}")
+    for x in st["actions"] + st["notes"]:
+        print("  " + x)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

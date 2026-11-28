@@ -1,0 +1,6 @@
+{
+  "id": "generic", "label": "PC generico",
+  "hardware": "Qualsiasi PC compatibile (requisiti minimi: Intel Core i3-5005U / Ryzen 3 3000, 8 GB RAM)",
+  "match": {},
+  "cpu": {}, "sysctl": {}, "modprobe": "", "kernel_params": "", "environment": ""
+}

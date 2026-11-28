@@ -1,0 +1,68 @@
+# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store) e profili hardware Neo
+chroot_mount
+
+apt_install python3 python3-gi \
+  python3-pyside6.qtcore python3-pyside6.qtgui python3-pyside6.qtqml python3-pyside6.qtquick \
+  python3-pyside6.qtquickcontrols2 qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+  qml6-module-qtquick-templates qml6-module-qtqml-workerscript \
+  pkexec vulkan-tools dmidecode
+
+AP=$SRC/apps
+H=$CHROOT/usr/lib/horizon
+rm -rf "$H/apps" "$H/qml" "$H/python"
+mkdir -p "$H/apps" "$H/qml" "$H/python"
+for app in specsheet neo-diagnostics appstore; do
+  mkdir -p "$H/apps/$app"
+  rsync -a --exclude system --exclude '__pycache__' "$AP/$app/" "$H/apps/$app/"
+done
+rsync -a "$AP/common/qml/" "$H/qml/"
+install -m644 "$AP/common/python/horizon_common.py" "$H/python/"
+chmod 755 "$H"/apps/*/main.py "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py"
+chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
+
+# Comandi
+B=$CHROOT/usr/bin
+wrapper() {  # nome  script
+  cat > "$B/$1" <<EOF
+#!/bin/sh
+# Horizon OS: avvio di $1
+export QT_QUICK_CONTROLS_STYLE=\${QT_QUICK_CONTROLS_STYLE:-org.kde.desktop}
+# Senza GPU con nodo di rendering (es. VM) usa il rendering software di QtQuick
+ls /dev/dri/renderD* >/dev/null 2>&1 || export QT_QUICK_BACKEND=software
+exec /usr/bin/python3 $2 "\$@"
+EOF
+  chmod 755 "$B/$1"
+}
+wrapper horizon-specsheet            /usr/lib/horizon/apps/specsheet/main.py
+wrapper horizon-neo-diagnostics-gui  /usr/lib/horizon/apps/neo-diagnostics/main.py
+wrapper horizon-appstore             /usr/lib/horizon/apps/appstore/main.py
+ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
+
+# Voci di menu e icone
+install -m644 "$AP"/desktop/*.desktop "$CHROOT/usr/share/applications/"
+ICONS=$CHROOT/usr/share/icons/hicolor
+for svg in "$AP"/icons/*.svg; do
+  n=$(basename "$svg" .svg)
+  install -m644 "$svg" "$ICONS/scalable/apps/$n.svg"
+  for s in 32 48 64 128 256; do rsvg-convert -w $s -h $s -o "$ICONS/${s}x${s}/apps/$n.png" "$svg"; done
+done
+in_chroot gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
+
+# Neo Diagnostics: servizio + timer (il servizio gira solo sui PC Neo), policy polkit
+install -m644 "$AP"/neo-diagnostics/system/*.service "$AP"/neo-diagnostics/system/*.timer \
+               "$AP"/appstore/system/*.service "$AP"/appstore/system/*.timer "$CHROOT/etc/systemd/system/"
+mkdir -p "$CHROOT/usr/share/polkit-1/actions"
+install -m644 "$AP"/neo-diagnostics/system/*.policy "$AP"/appstore/system/*.policy "$CHROOT/usr/share/polkit-1/actions/"
+in_chroot systemctl enable horizon-neo-diagnostics.timer horizon-flatpak-appstream.timer
+
+# Profili hardware Neo (Fase 7)
+if [[ -d "$SRC/neo" ]]; then
+  install -m755 "$SRC/neo/neo-profile" "$H/neo-profile"
+  mkdir -p "$H/neo"
+  install -m644 "$SRC"/neo/profiles/*.json "$H/neo/"
+  install -m644 "$SRC/neo/horizon-neo-profile.service" "$CHROOT/etc/systemd/system/"
+  install -m644 "$SRC/neo/60-horizon-iosched.rules" "$CHROOT/etc/udev/rules.d/"
+  in_chroot systemctl enable horizon-neo-profile.service
+fi
+
+log "app Horizon installate"

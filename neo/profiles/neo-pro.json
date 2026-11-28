@@ -1,0 +1,11 @@
+{
+  "id": "neo-pro", "label": "Neo Pro",
+  "hardware": "Intel Core i7 14ª gen · 16 GB DDR4 · NVMe 1 TB · NVIDIA GeForce RTX 5070",
+  "match": {"cpu": "Intel.*Core.*i7-14\\d{3}", "ram_gb": [14, 18], "storage": "nvme", "gpu": "RTX 5070"},
+  "cpu": {"governor": "powersave", "epp": "performance"},
+  "sysctl": {"vm.vfs_cache_pressure": "50", "vm.dirty_background_ratio": "5", "vm.dirty_ratio": "10"},
+  "modprobe": "# Horizon OS — Neo Pro (RTX 5070): memoria video preservata in sospensione\noptions nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=/var/tmp\noptions nvidia_drm modeset=1 fbdev=1\n",
+  "kernel_params": "nvidia-drm.modeset=1",
+  "environment": "# Horizon OS — Neo Pro: cache degli shader NVIDIA più grande (meno scatti al primo avvio dei giochi)\n__GL_SHADER_DISK_CACHE_SIZE=10737418240\n__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1\n",
+  "services": ["nvidia-suspend.service", "nvidia-resume.service", "nvidia-hibernate.service"]
+}

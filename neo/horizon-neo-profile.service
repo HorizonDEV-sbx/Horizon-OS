@@ -1,0 +1,12 @@
+[Unit]
+Description=Horizon OS: rilevamento del profilo hardware Neo e ottimizzazioni
+After=systemd-modules-load.service local-fs.target
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/horizon/neo-profile apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
