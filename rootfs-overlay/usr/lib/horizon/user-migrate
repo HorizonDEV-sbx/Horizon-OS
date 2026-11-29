@@ -19,25 +19,44 @@ if ! done_step 0.2.0-decoration; then
   fi
   mark 0.2.0-decoration
 fi
-# 0.2.0: barra a pillola (tema Plasma "horizon" e pulsante Start). Solo se l'utente non ha scelto
-# un altro tema; il pulsante si aggiorna quando plasmashell è avviato.
-if ! done_step 0.2.1-panel; then
+# 0.2.2: barra a pillola (tema Plasma "horizon" e pulsante Start). Gira all'accesso e, subito dopo
+# un aggiornamento, dall'app Aggiornamenti. Cambia solo i temi di serie (non quelli scelti dall'utente)
+# e il pulsante Start delle versioni precedenti; se plasmashell non risponde riprova all'accesso successivo.
+# (0.2.1-panel era la prima versione di questo passo: troppo restrittiva, sostituita da questa.)
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$state/migrate.log"; }
+if ! done_step 0.2.2-panel; then
+  cfg=${XDG_CONFIG_HOME:-$HOME/.config}
   cur=$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null)
-  if [[ -z $cur || $cur == default ]]; then
-    kdd=${XDG_CONFIG_HOME:-$HOME/.config}/kdedefaults/plasmarc
-    [[ -f $kdd ]] && kwriteconfig6 --file "$kdd" --group Theme --key name horizon
-    (
-      for _ in $(seq 1 90); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 2; done
-      plasma-apply-desktoptheme horizon >/dev/null 2>&1 || true
-      qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
-        panels().forEach(function (p) { p.widgets("org.kde.plasma.kickoff").forEach(function (w) {
-          w.currentConfigGroup = ["General"];
-          if (w.readConfig("icon", "") === "horizon-start") {
-            w.writeConfig("icon", "/usr/share/horizon/start-button.svg"); w.writeConfig("menuLabel", "");
-          }
-        }); });' >/dev/null 2>&1 || true
-    )
+  log "0.2.2-panel: tema attuale '${cur}'"
+  case $cur in
+    ""|default|breeze|breeze-dark|breeze-light|horizon) stock=1 ;;
+    *) stock=0 ;;
+  esac
+  ok=0
+  for _ in $(seq 1 60); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && { ok=1; break; }; sleep 2; done
+  if (( ok )); then
+    if (( stock )); then
+      [[ -f $cfg/kdedefaults/plasmarc ]] && kwriteconfig6 --file "$cfg/kdedefaults/plasmarc" --group Theme --key name horizon
+      # senza WAYLAND_DISPLAY (es. dal servizio) il programma non parte: si riprova senza schermo
+      plasma-apply-desktoptheme horizon >> "$state/migrate.log" 2>&1 \
+        || QT_QPA_PLATFORM=offscreen plasma-apply-desktoptheme horizon >> "$state/migrate.log" 2>&1 \
+        || { log "plasma-apply-desktoptheme non riuscito: scrivo plasmarc"; kwriteconfig6 --file plasmarc --group Theme --key name horizon; }
+    fi
+    out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+      var n = 0;
+      panels().forEach(function (p) { p.widgets("org.kde.plasma.kickoff").forEach(function (w) {
+        w.currentConfigGroup = ["General"];
+        var icon = w.readConfig("icon", "");
+        if (["", "horizon-start", "start-here", "start-here-kde", "start-here-kde-symbolic",
+             "start-here-kde-plasma", "start-here-kde-plasma-symbolic"].indexOf(icon) >= 0) {
+          w.writeConfig("icon", "/usr/share/horizon/start-button.svg"); w.writeConfig("menuLabel", ""); n++;
+        }
+      }); });
+      print("kickoff aggiornati: " + n);' 2>&1)
+    log "$out"
+    mark 0.2.2-panel
+  else
+    log "plasmashell non risponde: riprovo al prossimo accesso"
   fi
-  mark 0.2.1-panel
 fi
 exit 0

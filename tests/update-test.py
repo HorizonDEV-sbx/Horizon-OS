@@ -74,11 +74,22 @@ def bootstrap(r, e):
     r.shot("prima")
     t0 = time.time()
     res["scan_before"] = r.sh("horizon-update scan 2>&1 | tail -3; true")
+    # Come sul PC di prova reale: il passo della barra della 0.2.1 risulta già fatto ma la barra è vecchia
+    r.sh("mkdir -p ~/.local/state/horizon && touch ~/.local/state/horizon/migrated-0.2.1-panel; "
+         "for i in $(seq 1 300); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; echo ok", 400)
+    time.sleep(30)
     out = r.sh(f"if command -v horizon-update >/dev/null; then sudo horizon-update apply ~/Aggiornamenti/{iso}; "
                f"else sudo mkdir -p /mnt/upd && sudo mount -o loop,ro ~/Aggiornamenti/{iso} /mnt/upd && "
                f"sudo /mnt/upd/tools/horizon-update apply ~/Aggiornamenti/{iso} --trust-iso-key; sudo umount /mnt/upd; fi "
                "2>&1 | grep -v '^PROGRESS' | tail -15", 7200)
     res["apply_seconds"] = int(time.time() - t0)
+    # Quello che fa l'app Aggiornamenti a fine installazione: user-migrate nella sessione, senza riavviare
+    res["migrate_now"] = r.sh("export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; "
+                              "/usr/lib/horizon/user-migrate; tail -4 ~/.local/state/horizon/migrate.log; "
+                              "kreadconfig6 --file plasmarc --group Theme --key name; "
+                              "grep -c start-button.svg ~/.config/plasma-org.kde.plasma.desktop-appletsrc; true", 300)
+    time.sleep(15)
+    r.shot("subito-dopo-aggiornamento")
     res["apply_output"] = out
     res["after"] = r.sh("grep -E 'VERSION_ID|PRETTY' /etc/os-release | tr '\\n' ' '")
     res["core"] = r.sh("dpkg-query -W -f='${Version}' horizon-os-core 2>&1")

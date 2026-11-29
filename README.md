@@ -4,7 +4,7 @@ Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Racc
 niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema viola `#cc4df0`.
 Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver generici, Firefox, tema blu `#68b2f7`.
 
-> Stato: **versione 0.2.1** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
+> Stato: **versione 0.2.2** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
 > delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
 > verificare su hardware reale).
 

@@ -18,6 +18,7 @@ import engine  # noqa: E402
 from horizon_common import human_bytes, setup_qml_engine  # noqa: E402
 
 ENGINE = os.path.join(HERE, "engine.py")
+MIGRATE = "/usr/lib/horizon/user-migrate"
 
 
 class Backend(QObject):
@@ -133,6 +134,9 @@ class Backend(QObject):
         msg = "" if ok else ("Autorizzazione annullata" if code in (126, 127)
                              else self._last.removeprefix("ERROR ") or f"errore {code}")
         self._busy, self._done = False, self._done or ok
+        if ok and os.path.exists(MIGRATE):
+            # novità per l'utente (barra, tema...) subito, senza aspettare il prossimo accesso
+            QProcess.startDetached(MIGRATE, [])
         self.busyChanged.emit()
         self.finished.emit(ok, msg)
         self.rescan()

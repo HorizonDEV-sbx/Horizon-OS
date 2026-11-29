@@ -5,6 +5,8 @@ PartOf=graphical-session.target
 
 [Service]
 Type=simple
+# user-migrate può aspettare plasmashell fino a 2 minuti
+TimeoutStartSec=5min
 ExecStartPre=-/usr/lib/horizon/user-migrate
 ExecStartPre=/bin/sleep 20
 ExecStart=/usr/bin/horizon-update notify
