@@ -18,6 +18,10 @@ BR=$CHROOT/etc/calamares/branding/horizon
 sed -i "s/@VERSION@/$HORIZON_VERSION/g; s/@SHORT@/${HORIZON_VERSION%.*}/g" "$BR/branding.desc"
 LOGO_SVG=$(ls "$SRC/branding/assets/logo.svg" 2>/dev/null || echo "$SRC/branding/assets/PLACEHOLDER-logo.svg")
 rsvg-convert -w 256 -h 256 -o "$BR/logo.png" "$LOGO_SVG"
+# Logo blu per Horizon Workstation (stessa conversione di colore della variante, build/variant.py)
+python3 -c "import sys; sys.path.insert(0, sys.argv[1]); from variant import Shift; Shift('#68b2f7').image(sys.argv[2], sys.argv[3])" \
+  "$SRC/build" "$BR/logo.png" "$BR/logo-workstation.png"
+[[ -f $BR/logo-workstation.png ]] || cp "$BR/logo.png" "$BR/logo-workstation.png"
 install -m644 "$CHROOT/usr/share/wallpapers/Horizon/contents/images/wallpaper.jpg" "$BR/wallpaper.jpg"
 
 # Script dell'installer, profili, software di terze parti

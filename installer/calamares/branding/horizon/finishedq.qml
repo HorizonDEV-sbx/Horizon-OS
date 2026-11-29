@@ -27,7 +27,7 @@ Rectangle {
         Image {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 140; Layout.preferredHeight: 140
-            source: "file:/" + Branding.imagePath(Branding.ProductLogo)
+            source: "file:/" + Branding.imagePath(Branding.ProductLogo).replace("logo.png", page.workstation ? "logo-workstation.png" : "logo.png")
             sourceSize.width: 280; sourceSize.height: 280
         }
         Text {

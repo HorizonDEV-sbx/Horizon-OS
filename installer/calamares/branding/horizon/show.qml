@@ -61,7 +61,7 @@ Item {
         Image {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 110; Layout.preferredHeight: 110
-            source: "file:/" + Branding.imagePath(Branding.ProductLogo)
+            source: "file:/" + Branding.imagePath(Branding.ProductLogo).replace("logo.png", show.workstation ? "logo-workstation.png" : "logo.png")
             sourceSize.width: 220; sourceSize.height: 220
         }
         Text {
