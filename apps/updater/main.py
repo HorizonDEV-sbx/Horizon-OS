@@ -96,7 +96,8 @@ class Backend(QObject):
     def addFile(self, url):
         path = QUrl(url).toLocalFile() if url.startswith("file:") else url
         if not engine.describe(path, deep=False):
-            self.message.emit("Questo file non è una ISO di aggiornamento di Horizon OS")
+            why = engine.not_update_reason(path)
+            self.message.emit(why[0].upper() + why[1:] + ".")
             return
         if path not in self._extra:
             self._extra.append(path)

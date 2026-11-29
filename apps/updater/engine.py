@@ -82,6 +82,21 @@ def iso_header(path):
     return pvd[40:72].decode("ascii", "replace").strip(), pvd[574:702].decode("ascii", "replace").strip()
 
 
+INSTALL_ISO_HINT = ("questa è la ISO di installazione di Horizon OS, non quella di aggiornamento: "
+                    "usa il file horizon-update-VERSIONE-amd64.iso (pochi MB), che si trova "
+                    "nella cartella \"updates\" accanto alla ISO di installazione")
+
+
+def not_update_reason(path):
+    """Perché il file non è una ISO di aggiornamento (testo per l'utente)."""
+    hdr = iso_header(path)
+    if hdr is None:
+        return "il file non è un'immagine ISO"
+    if hdr[0].upper().startswith("HORIZON"):
+        return INSTALL_ISO_HINT
+    return "non è una ISO di aggiornamento di Horizon OS"
+
+
 def parse_app_id(app_id):
     m = re.match(rf"^{APP_ID} (\S+) FROM (\S+)", app_id or "")
     # ISO9660 salva l'application ID in maiuscolo: "0.2.1-TEST" -> "0.2.1-test"
@@ -353,7 +368,7 @@ def apply(path, force=False, trust_iso_key=False):
     hdr = iso_header(path)
     ids = parse_app_id(hdr[1]) if hdr else None
     if not ids:
-        raise Fail("non è una ISO di aggiornamento di Horizon OS")
+        raise Fail(not_update_reason(path))
     cur = current_version()
     if vtuple(ids[0]) <= vtuple(cur) and not force:
         raise Fail(f"Horizon OS {ids[0]} è già installato (versione attuale {cur})")
@@ -520,7 +535,7 @@ def main(argv=None):
     elif a.cmd == "info":
         i = describe(a.iso)
         if not i:
-            print("Non è una ISO di aggiornamento di Horizon OS", file=sys.stderr)
+            print(not_update_reason(a.iso), file=sys.stderr)
             return 1
         print(json.dumps(i, ensure_ascii=False, indent=None if a.json else 1))
     elif a.cmd == "notify":
