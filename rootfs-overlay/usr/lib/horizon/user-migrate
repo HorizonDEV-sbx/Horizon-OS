@@ -19,15 +19,17 @@ if ! done_step 0.2.0-decoration; then
   fi
   mark 0.2.0-decoration
 fi
-# 0.2.2: barra a pillola (tema Plasma "horizon" e pulsante Start). Gira all'accesso e, subito dopo
+# 0.2.3: barra a pillola (tema Plasma "horizon", barra in basso sospesa e traslucida, pulsante Start). Gira all'accesso e, subito dopo
 # un aggiornamento, dall'app Aggiornamenti. Cambia solo i temi di serie (non quelli scelti dall'utente)
 # e il pulsante Start delle versioni precedenti; se plasmashell non risponde riprova all'accesso successivo.
-# (0.2.1-panel era la prima versione di questo passo: troppo restrittiva, sostituita da questa.)
+# (0.2.1-panel e 0.2.2-panel erano versioni precedenti di questo passo: rifatto anche per chi le ha già.)
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$state/migrate.log"; }
-if ! done_step 0.2.2-panel; then
+if ! done_step 0.2.3-panel; then
   cfg=${XDG_CONFIG_HOME:-$HOME/.config}
-  cur=$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null)
-  log "0.2.2-panel: tema attuale '${cur}'"
+  # il tema scelto dall'utente (o dal look-and-feel al primo accesso), non quello di /etc/xdg che è già horizon
+  cur=$(kreadconfig6 --file "$cfg/plasmarc" --group Theme --key name 2>/dev/null)
+  [[ -n $cur ]] || cur=$(kreadconfig6 --file "$cfg/kdedefaults/plasmarc" --group Theme --key name 2>/dev/null)
+  log "0.2.3-panel: tema attuale '${cur}'"
   case $cur in
     ""|default|breeze|breeze-dark|breeze-light|horizon) stock=1 ;;
     *) stock=0 ;;
@@ -43,7 +45,19 @@ if ! done_step 0.2.2-panel; then
         || { log "plasma-apply-desktoptheme non riuscito: scrivo plasmarc"; kwriteconfig6 --file plasmarc --group Theme --key name horizon; }
     fi
     out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
-      var n = 0;
+      var n = 0, shaped = 0;
+      panels().forEach(function (p) {
+        // una barra attaccata ai bordi dello schermo ha gli angoli squadrati: la pillola è sospesa
+        if (p.location === "bottom") {
+          p.floating = true;
+          if (p.height < Math.round(gridUnit * 3)) p.height = Math.round(gridUnit * 3.2);
+          try {
+            var pv = ConfigFile(ConfigFile("plasmashellrc", "PlasmaViews"), "Panel " + p.id);
+            pv.writeEntry("panelOpacity", 2); pv.writeEntry("floating", 1);
+          } catch (e) { }
+          shaped++;
+        }
+      });
       panels().forEach(function (p) { p.widgets("org.kde.plasma.kickoff").forEach(function (w) {
         w.currentConfigGroup = ["General"];
         var icon = w.readConfig("icon", "");
@@ -52,9 +66,15 @@ if ! done_step 0.2.2-panel; then
           w.writeConfig("icon", "/usr/share/horizon/start-button.svg"); w.writeConfig("menuLabel", ""); n++;
         }
       }); });
-      print("kickoff aggiornati: " + n);' 2>&1)
+      print("barre sospese: " + shaped + ", kickoff aggiornati: " + n);' 2>&1)
     log "$out"
-    mark 0.2.2-panel
+    mark 0.2.3-panel
+    # plasmashell non ricarica lo sfondo della barra al cambio di tema: lo si riavvia (un attimo di sfarfallio)
+    if (( stock )); then
+      log "riavvio plasmashell per il nuovo tema"
+      systemctl --user restart plasma-plasmashell.service >> "$state/migrate.log" 2>&1 \
+        || { kquitapp6 plasmashell >/dev/null 2>&1; sleep 2; setsid -f plasmashell >/dev/null 2>&1; }
+    fi
   else
     log "plasmashell non risponde: riprovo al prossimo accesso"
   fi
