@@ -2,7 +2,7 @@
 """Installazione automatica di Horizon OS in QEMU tramite la vera interfaccia di Calamares,
 poi avvio del sistema installato e verifiche.
 
-  python3 tests/install-test.py essential|typical|max [--mode uefi|sb] [--phase all|install|verify]
+  python3 tests/install-test.py essential|typical|max|workstation|lowspec [--mode uefi|sb] [--phase all|install|verify]
 
 Le coordinate dei clic si riferiscono allo schermo 1920x1080 (vedi tests/vm.py).
 Credenziali di test: tests/fixtures/autotest.env. Screenshot e risultati: tests/runs/install-<modalità>/
@@ -25,8 +25,11 @@ EXPECT = {  # pacchetti attesi per modalità
     "max": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gpu-viewer", "lact", "corectrl",
             "cpupower-gui", "goverlay", "claude-desktop"],
     "workstation": ["firefox"],
+    "lowspec": ["firefox"],          # PC sotto i requisiti minimi (VM con 4 GB): l'installer offre solo Workstation
 }
-NEVER_BY_MODE = {"workstation": ["opera-gx-stable", "steam-installer", "gamemode", "lutris"]}
+NEVER_BY_MODE = {"workstation": ["opera-gx-stable", "steam-installer", "gamemode", "lutris"],
+                 "lowspec": ["opera-gx-stable", "steam-installer", "gamemode", "lutris"]}
+INSTALL_TYPE = {"lowspec": "workstation"}
 ALWAYS = ["dolphin", "konsole", "systemsettings", "plasma-systemmonitor", "kdeconnect", "flatpak", "localsend"]
 NEVER = ["calamares", "casper", "snapd"]
 
@@ -133,7 +136,11 @@ def phase_install(mode, fw, r, e):
     r.fill("pw1", e["TEST_PASSWORD"]); r.fill("pw2", e["TEST_PASSWORD"])
     time.sleep(4); r.shot("utenti")
     r.click(NEXT, 12)
-    r.click(MODECARD[mode], 3); r.shot("tipo")
+    if mode == "lowspec":
+        r.key("2"); time.sleep(2)     # il tasto della Tipica non deve cambiare la scelta: c'è solo Workstation
+    else:
+        r.click(MODECARD[mode], 3)
+    r.shot("tipo")
     r.click(NEXT, 12)
     r.click(GPU_MESA, 3); r.shot("driver")          # Intel/AMD (Mesa) in VM
     r.click(NEXT, 15); r.shot("riepilogo")
@@ -226,10 +233,10 @@ def phase_verify(mode, fw, r, e):
     print(json.dumps(res, indent=2, ensure_ascii=False), flush=True)
     json.dump(res, open(os.path.join(r.out, "verify.json"), "w"), indent=2, ensure_ascii=False)
     r.shot("desktop-installato")
-    ok = (not res["missing"] and not res["unwanted_present"] and res["install_type"] == mode
+    ok = (not res["missing"] and not res["unwanted_present"] and res["install_type"] == INSTALL_TYPE.get(mode, mode)
           and "horizon-appstore" in res["horizon_apps"] and "Specsheet" in res["horizon_apps"]
           and "enabled enabled enabled" in res["timers"]
-          and (mode != "workstation" or res["variant"].startswith("workstation")))
+          and (mode not in ("workstation", "lowspec") or res["variant"].startswith("workstation")))
     print("ESITO:", "OK" if ok else "FALLITO", flush=True)
     return ok
 
@@ -239,10 +246,10 @@ def main():
     ap.add_argument("mode", choices=list(EXPECT))
     ap.add_argument("--fw", default="uefi", choices=["uefi", "sb"])
     ap.add_argument("--phase", default="all", choices=["all", "install", "verify"])
-    ap.add_argument("--mem", type=int, default=8192, help="RAM della VM in MiB")
+    ap.add_argument("--mem", type=int, default=None, help="RAM della VM in MiB (8192; 4096 per lowspec)")
     a = ap.parse_args()
     global MEM
-    MEM = a.mem
+    MEM = a.mem or (4096 if a.mode == "lowspec" else 8192)
     e = env()
     r = Run(f"inst-{a.mode}", os.path.join(vm.RUNS, f"install-{a.mode}"))
     if a.phase in ("all", "install"):

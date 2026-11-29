@@ -1,5 +1,6 @@
 /* Horizon OS — scelta del tipo di installazione (packagechooserq@installtype).
-   Scrive config.packageChoice = essential | typical | max | workstation  →  GlobalStorage "packagechooser_installtype" */
+   Scrive config.packageChoice = essential | typical | max | workstation  →  GlobalStorage "packagechooser_installtype"
+   Se il PC non ha i requisiti minimi per il gaming (detect-gpu → Detected.lowspec) c'è solo Workstation. */
 import io.calamares.core 1.0
 import io.calamares.ui 1.0
 
@@ -7,12 +8,16 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+import "gpu-detected.js" as Detected
+
 Rectangle {
     id: page
     color: "#120818"
 
+    readonly property bool lowspec: Detected.lowspec === true
     function onActivate() {
-        if (config.packageChoice === "") config.packageChoice = "typical"
+        if (lowspec) config.packageChoice = "workstation"
+        else if (config.packageChoice === "") config.packageChoice = "typical"
         page.forceActiveFocus()   // i tasti 1/2/3 funzionano senza dover cliccare prima
         for (var i = 0; i < cards.count; i++) cards.itemAt(i).enter()
         header.opacity = 0; headerAnim.restart()
@@ -31,13 +36,17 @@ Rectangle {
             NumberAnimation on opacity { id: headerAnim; from: 0; to: 1; duration: 500; running: false }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Scegli il tipo di installazione")
+                text: page.lowspec ? qsTr("Verrà installato Horizon Workstation") : qsTr("Scegli il tipo di installazione")
                 color: "#ffffff"; font.pixelSize: 32; font.bold: true
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Potrai aggiungere o togliere programmi in qualsiasi momento dall'App Store.")
-                color: "#cbb7d6"; font.pixelSize: 15
+                horizontalAlignment: Text.AlignHCenter
+                text: page.lowspec
+                      ? qsTr("Questo PC non ha i requisiti minimi per le versioni gaming di Horizon OS: %1.\n" +
+                             "Horizon Workstation è più leggera ed è l'unica opzione disponibile.").arg(Detected.lowspecReason)
+                      : qsTr("Potrai aggiungere o togliere programmi in qualsiasi momento dall'App Store.")
+                color: page.lowspec ? "#ffd27a" : "#cbb7d6"; font.pixelSize: 15
             }
         }
 
@@ -46,7 +55,8 @@ Rectangle {
             spacing: 26
             Repeater {
                 id: cards
-                model: [
+                model: page.lowspec ? allCards.filter(function(c) { return c.id === "workstation" }) : allCards
+                readonly property var allCards: [
                     { id: "essential", title: qsTr("Essential"), badge: "",
                       subtitle: qsTr("Il minimo indispensabile, per chi vuole scegliere tutto da sé."),
                       features: [ qsTr("Driver grafici"), qsTr("Opera GX (browser predefinito)") ] },
@@ -67,7 +77,7 @@ Rectangle {
                                   qsTr("Tema blu Workstation"), qsTr("Nessun software per il gaming") ] }
                 ]
                 delegate: ChoiceCard {
-                    Layout.preferredWidth: Math.min(380, (page.width - 180) / 4)
+                    Layout.preferredWidth: Math.min(380, (page.width - 180) / (page.lowspec ? 1 : 4))
                     Layout.preferredHeight: Math.min(470, page.height - 260)
                     order: index
                     choiceId: modelData.id
@@ -88,7 +98,10 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             color: "#a993b6"; font.pixelSize: 13
-            text: qsTr("Serve una connessione a Internet: Opera GX, Firefox, Steam, i driver NVIDIA e gli altri programmi " +
+            text: page.lowspec
+                  ? qsTr("Serve una connessione a Internet: Firefox e gli altri programmi vengono scaricati dai repository " +
+                         "ufficiali durante l'installazione.")
+                  : qsTr("Serve una connessione a Internet: Opera GX, Firefox, Steam, i driver NVIDIA e gli altri programmi " +
                        "vengono scaricati dai repository ufficiali durante l'installazione. Steam, Opera GX, " +
                        "NVIDIA e Claude Desktop sono software proprietario con licenze dei rispettivi produttori, " +
                        "che si accettano al primo utilizzo.")
@@ -99,6 +112,7 @@ Rectangle {
     // Tastiera: 1/2/3/4 scelgono la modalità
     focus: true
     Keys.onPressed: function(e) {
+        if (page.lowspec) return
         if (e.key === Qt.Key_1) config.packageChoice = "essential"
         else if (e.key === Qt.Key_2) config.packageChoice = "typical"
         else if (e.key === Qt.Key_3) config.packageChoice = "max"

@@ -1,5 +1,8 @@
 #!/bin/bash
-# Rileva le GPU e prepara la pagina "Driver grafici" dell'installer
+# Rileva GPU, RAM e CPU e prepara le pagine "Tipo di installazione" e "Driver grafici" dell'installer.
+# Sotto i requisiti minimi per il gaming (RAM o thread della CPU) l'installer propone solo Horizon Workstation.
+MIN_RAM_MIB=${MIN_RAM_MIB:-7168}        # 7 GiB, come l'avviso della pagina di benvenuto (un PC da 8 GB li supera)
+MIN_CPU_THREADS=${MIN_CPU_THREADS:-4}
 out=${1:-/etc/calamares/branding/horizon/gpu-detected.js}
 rec=mesa
 names=()
@@ -15,10 +18,23 @@ done < <(${LSPCI_CMD:-lspci -nn} 2>/dev/null | grep -E 'VGA compatible|3D contro
 summary=$(printf '%s + ' "${names[@]}"); summary=${summary% + }
 [[ -z $summary ]] && summary="nessuna GPU rilevata"
 summary=${summary//\"/}
+# --- requisiti minimi ---
+ram_mib=$(( $(awk '/^MemTotal:/{print $2}' "${MEMINFO:-/proc/meminfo}") / 1024 ))
+threads=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+reasons=()
+(( ram_mib < MIN_RAM_MIB )) && reasons+=("RAM $(awk -v m="$ram_mib" 'BEGIN{printf "%.1f", m/1024}' | tr . ,) GB (ne servono almeno $((MIN_RAM_MIB / 1024)))")
+(( threads < MIN_CPU_THREADS )) && reasons+=("CPU con $threads thread (ne servono almeno $MIN_CPU_THREADS)")
+lowspec=false; (( ${#reasons[@]} )) && lowspec=true
+[[ ${HORIZON_FORCE_LOWSPEC:-} == 1 ]] && { lowspec=true; reasons+=("prova forzata"); }
+reason=$(printf '%s, ' "${reasons[@]}"); reason=${reason%, }; reason=${reason//\"/}
+
 cat > "$out" <<JS
 // Generato da detect-gpu
 .pragma library
 var summary = "$summary"
 var recommended = "$rec"
+var lowspec = $lowspec
+var lowspecReason = "$reason"
 JS
 echo "GPU: $summary -> $rec"
+echo "RAM: $ram_mib MiB, CPU: $threads thread -> requisiti gaming: $([[ $lowspec == true ]] && echo "NO ($reason): solo Workstation" || echo ok)"
