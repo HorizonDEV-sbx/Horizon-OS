@@ -15,6 +15,7 @@ usr/share/grub/themes/horizon
 etc/default/grub.d/50-horizon.cfg
 usr/share/color-schemes/HorizonDark.colors
 usr/share/plasma/look-and-feel/org.horizon.desktop
+usr/share/plasma/desktoptheme/horizon
 usr/share/wallpapers/Horizon
 etc/gtk-3.0/settings.ini
 etc/gtk-4.0/settings.ini

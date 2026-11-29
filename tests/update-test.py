@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Prova dell'aggiornamento offline in QEMU, su una COPIA del disco di un sistema già installato.
 
-  python3 tests/update-test.py bootstrap   0.1.0 -> 0.2.0 con la ISO di aggiornamento (senza app:
-                                           tools/horizon-update --trust-iso-key, come da LEGGIMI.txt)
+  python3 tests/update-test.py bootstrap   UPDATE_BASE -> HORIZON_VERSION (config/horizon.conf) con la ISO
+                                           di aggiornamento: horizon-update del sistema se c'è (firma con la
+                                           chiave installata), altrimenti tools/horizon-update --trust-iso-key
   python3 tests/update-test.py verify      avvia il sistema aggiornato e controlla versione e servizi
 
 Il disco di partenza è tests/runs/disk-inst-typical.qcow2 (installazione Tipica 0.1.0, non viene
@@ -29,9 +30,18 @@ it = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(it)
 
 NAME = "upd"
-BASE = os.path.join(vm.RUNS, "disk-inst-typical.qcow2")
+BASE_MODE = "typical"     # --base: installazione di partenza (tests/runs/disk-inst-<modo>.qcow2)
 DISK = os.path.join(vm.RUNS, "disk-upd.qcow2")
 PORT = 18765
+
+
+def conf(key):
+    for line in open(os.path.join(ROOT, "config", "horizon.conf")):
+        if line.startswith(key + "="):
+            return line.split("=", 1)[1].split("#")[0].strip().strip('"')
+
+
+VERSION = conf("HORIZON_VERSION")
 
 
 def serve():
@@ -46,16 +56,16 @@ def boot(r, e, fresh):
     if fresh:
         if os.path.exists(DISK):
             os.remove(DISK)
-        subprocess.run(["qemu-img", "create", "-f", "qcow2", "-b", BASE, "-F", "qcow2", DISK], check=True,
+        subprocess.run(["qemu-img", "create", "-f", "qcow2", "-b", os.path.join(vm.RUNS, f"disk-inst-{BASE_MODE}.qcow2"), "-F", "qcow2", DISK], check=True,
                        stdout=subprocess.DEVNULL)
-        shutil.copy(os.path.join(vm.RUNS, "vars-inst-typical.fd"), os.path.join(vm.RUNS, f"vars-{NAME}.fd"))
+        shutil.copy(os.path.join(vm.RUNS, f"vars-inst-{BASE_MODE}.fd"), os.path.join(vm.RUNS, f"vars-{NAME}.fd"))
     it.start(NAME, boot="disk", keep_vars=True, disk_file=DISK)
     r.login(e["TEST_USER"], e["TEST_PASSWORD"])
     r.sh(f"printf '%s\\n' '{e['TEST_PASSWORD']}' | sudo -S -v 2>/dev/null; echo ok")
 
 
 def bootstrap(r, e):
-    iso = sorted(f for f in os.listdir(os.path.join(ROOT, "out", "updates")) if f.endswith(".iso"))[-1]
+    iso = f"horizon-update-{VERSION}-amd64.iso"
     srv = serve()
     boot(r, e, True)
     res = {"before": r.sh("grep VERSION_ID /etc/os-release")}
@@ -63,9 +73,11 @@ def bootstrap(r, e):
          f"python3 -c \"import urllib.request as u;u.urlretrieve('http://10.0.2.2:{PORT}/{iso}','{iso}')\"; ls -la", 900)
     r.shot("prima")
     t0 = time.time()
-    out = r.sh(f"sudo mkdir -p /mnt/upd && sudo mount -o loop,ro ~/Aggiornamenti/{iso} /mnt/upd && "
-               f"sudo /mnt/upd/tools/horizon-update apply ~/Aggiornamenti/{iso} --trust-iso-key 2>&1 "
-               "| grep -v '^PROGRESS' | tail -15; sudo umount /mnt/upd", 7200)
+    res["scan_before"] = r.sh("horizon-update scan 2>&1 | tail -3; true")
+    out = r.sh(f"if command -v horizon-update >/dev/null; then sudo horizon-update apply ~/Aggiornamenti/{iso}; "
+               f"else sudo mkdir -p /mnt/upd && sudo mount -o loop,ro ~/Aggiornamenti/{iso} /mnt/upd && "
+               f"sudo /mnt/upd/tools/horizon-update apply ~/Aggiornamenti/{iso} --trust-iso-key; sudo umount /mnt/upd; fi "
+               "2>&1 | grep -v '^PROGRESS' | tail -15", 7200)
     res["apply_seconds"] = int(time.time() - t0)
     res["apply_output"] = out
     res["after"] = r.sh("grep -E 'VERSION_ID|PRETTY' /etc/os-release | tr '\\n' ' '")
@@ -76,7 +88,7 @@ def bootstrap(r, e):
     json.dump(res, open(os.path.join(r.out, "bootstrap.json"), "w"), indent=1, ensure_ascii=False)
     r.sh("sudo systemctl reboot; true", 30)
     it.wait_stopped(NAME, 600)          # -no-reboot: la VM si ferma al riavvio
-    return "DONE" in out and "0.2.0" in res["after"]
+    return "DONE" in out and VERSION in res["after"]
 
 
 def verify(r, e):
@@ -93,16 +105,23 @@ def verify(r, e):
            "dpkg_audit": r.sh("sudo dpkg --audit; echo rc=$?")}
     up = r.sh("for i in $(seq 1 600); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; echo ok", 900)
     time.sleep(60)
+    res["migrated"] = r.sh("ls ~/.local/state/horizon/ 2>/dev/null | tr '\\n' ' '; true")
+    res["plasma_theme"] = r.sh("kreadconfig6 --file plasmarc --group Theme --key name; true")
+    res["start_icon"] = r.sh("grep -c start-button.svg ~/.config/plasma-org.kde.plasma.desktop-appletsrc; true")
     r.shot("desktop-aggiornato")
     print(json.dumps(res, indent=1, ensure_ascii=False), flush=True)
     json.dump(res, open(os.path.join(r.out, "verify.json"), "w"), indent=1, ensure_ascii=False)
-    return "0.2.0" in res["os"] and not res["failed_units"].strip() and "horizon-update-gui" in res["apps"] and up
+    return VERSION in res["os"] and not res["failed_units"].strip() and "horizon-update-gui" in res["apps"] and up \
+        and res["plasma_theme"].strip() == "horizon" and res["start_icon"].strip() not in ("", "0")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("phase", choices=["bootstrap", "verify"])
+    ap.add_argument("--base", default="typical")
     a = ap.parse_args()
+    global BASE_MODE
+    BASE_MODE = a.base
     e = it.env()
     r = it.Run(NAME, os.path.join(vm.RUNS, "update"))
     ok = bootstrap(r, e) if a.phase == "bootstrap" else verify(r, e)

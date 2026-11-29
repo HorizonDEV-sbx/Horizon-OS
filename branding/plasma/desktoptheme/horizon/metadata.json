@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "Horizon OS" } ],
+        "Description": "Barra a pillola traslucida di Horizon OS (il resto viene da Breeze)",
+        "EnabledByDefault": true,
+        "Id": "horizon",
+        "License": "LGPL",
+        "Name": "Horizon",
+        "Version": "0.2.1"
+    },
+    "X-Plasma-API": "5.0"
+}

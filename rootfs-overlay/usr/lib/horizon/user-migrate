@@ -19,4 +19,25 @@ if ! done_step 0.2.0-decoration; then
   fi
   mark 0.2.0-decoration
 fi
+# 0.2.0: barra a pillola (tema Plasma "horizon" e pulsante Start). Solo se l'utente non ha scelto
+# un altro tema; il pulsante si aggiorna quando plasmashell è avviato.
+if ! done_step 0.2.1-panel; then
+  cur=$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null)
+  if [[ -z $cur || $cur == default ]]; then
+    kdd=${XDG_CONFIG_HOME:-$HOME/.config}/kdedefaults/plasmarc
+    [[ -f $kdd ]] && kwriteconfig6 --file "$kdd" --group Theme --key name horizon
+    (
+      for _ in $(seq 1 90); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 2; done
+      plasma-apply-desktoptheme horizon >/dev/null 2>&1 || true
+      qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+        panels().forEach(function (p) { p.widgets("org.kde.plasma.kickoff").forEach(function (w) {
+          w.currentConfigGroup = ["General"];
+          if (w.readConfig("icon", "") === "horizon-start") {
+            w.writeConfig("icon", "/usr/share/horizon/start-button.svg"); w.writeConfig("menuLabel", "");
+          }
+        }); });' >/dev/null 2>&1 || true
+    )
+  fi
+  mark 0.2.1-panel
+fi
 exit 0

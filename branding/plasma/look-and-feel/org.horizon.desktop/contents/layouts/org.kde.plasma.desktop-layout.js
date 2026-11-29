@@ -23,8 +23,9 @@ try {
 
 var start = panel.addWidget("org.kde.plasma.kickoff");
 start.currentConfigGroup = ["General"];
-start.writeConfig("icon", "horizon-start");
-start.writeConfig("menuLabel", "Start");
+// Pulsante a pillola (cerchio + "Start") disegnato nell'icona: niente etichetta di testo separata
+start.writeConfig("icon", "/usr/share/horizon/start-button.svg");
+start.writeConfig("menuLabel", "");
 start.writeConfig("favoritesPortedToKAstats", true);
 
 var tasks = panel.addWidget("org.kde.plasma.icontasks");

@@ -71,6 +71,10 @@ EOF
 mkdir -p "$CHROOT/usr/share/color-schemes" "$CHROOT/usr/share/plasma/look-and-feel" "$CHROOT/usr/share/wallpapers"
 cp "$B/plasma/color-schemes/HorizonDark.colors" "$CHROOT/usr/share/color-schemes/"
 rsync -a --delete "$B/plasma/look-and-feel/org.horizon.desktop/" "$CHROOT/usr/share/plasma/look-and-feel/org.horizon.desktop/"
+# Tema Plasma "horizon": barra a pillola traslucida e app in cerchi (il resto ripiega su Breeze)
+mkdir -p "$CHROOT/usr/share/plasma/desktoptheme" "$CHROOT/usr/share/horizon"
+rsync -a --delete "$B/plasma/desktoptheme/horizon/" "$CHROOT/usr/share/plasma/desktoptheme/horizon/"
+install -m644 "$B/assets/start-button.svg" "$CHROOT/usr/share/horizon/start-button.svg"
 WP=$CHROOT/usr/share/wallpapers/Horizon
 rm -rf "$WP"; mkdir -p "$WP/contents/images"
 cp "$B/plasma/wallpaper/Horizon/metadata.json" "$WP/"
@@ -109,6 +113,7 @@ in_chroot chown -R sddm:sddm /var/lib/sddm/.config 2>/dev/null || true
 # Permessi: gli asset sorgente possono arrivare con permessi restrittivi (es. 600)
 chmod -R u=rwX,go=rX "$CHROOT/usr/share/wallpapers/Horizon" "$GT" "$PT" \
   "$CHROOT/usr/share/plasma/look-and-feel/org.horizon.desktop" "$CHROOT/usr/share/color-schemes/HorizonDark.colors" \
+  "$CHROOT/usr/share/plasma/desktoptheme/horizon" "$CHROOT/usr/share/horizon/start-button.svg" \
   "$ICONS/scalable/apps/horizon-logo.svg" "$ICONS/scalable/apps/horizon-start.svg"
 chmod 644 "$CHROOT"/etc/xdg/{kdeglobals,ksplashrc,kscreenlockerrc,plasmarc,kded6rc,baloofilerc,kwinrc} \
   "$CHROOT/usr/share/sddm/themes/breeze/theme.conf.user" "$CHROOT"/etc/gtk-{3,4}.0/settings.ini
