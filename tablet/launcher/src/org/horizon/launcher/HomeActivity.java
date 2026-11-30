@@ -83,6 +83,7 @@ public class HomeActivity extends Activity {
     private TextView hint;
     private LinearLayout bar;
     private View desktopClock;
+    private FrameLayout root;
     private SharedPreferences prefs;
 
     static class App {
@@ -101,9 +102,8 @@ public class HomeActivity extends Activity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
-        FrameLayout root = new FrameLayout(this);
-        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        root = new FrameLayout(this);
+        immersive();
         desktopClock = buildDesktopClock();
         root.addView(desktopClock);
         root.addView(buildHint());
@@ -136,6 +136,19 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateHint();
+    }
+
+    // Sulla Home la barra di Horizon sostituisce quella di Android (barra di navigazione e taskbar dei
+    // tablet): si nascondono, e tornano scorrendo dal bordo in basso. Nelle app restano visibili.
+    private void immersive() {
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) immersive();
     }
 
     @Override
