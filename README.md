@@ -218,3 +218,9 @@ Il colore principale `#cc4df0` è definito in `config/horizon.conf`, nello schem
 `branding/xdg/kdeglobals` (`AccentColor`).
 
 Stato attuale degli asset: `wallpaper.jpg` definitivo (2000×1125), logo e icona Start **placeholder**.
+
+## Licenza
+
+Horizon OS è software libero, distribuito con licenza [GNU GPL versione 3](LICENSE).
+I pacchetti di Ubuntu, KDE e i programmi di terze parti (Steam, Opera GX, driver NVIDIA, Claude Desktop…)
+mantengono le licenze dei rispettivi autori.
