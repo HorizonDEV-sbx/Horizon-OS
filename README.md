@@ -4,9 +4,24 @@ Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Racc
 niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema viola `#cc4df0`.
 Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver generici, Firefox, tema blu `#68b2f7`.
 
-> Stato: **versione 0.2.3** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
+> Stato: **versione 0.2.4** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
 > delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
 > verificare su hardware reale).
+
+Sito di presentazione: `docs/index.html` (GitHub Pages, cartella `docs/`).
+
+![Il desktop di Horizon OS](docs/screenshots/desktop.jpg)
+
+| | |
+|---|---|
+| ![Scelta del tipo di installazione](docs/screenshots/installer-tipo.jpg) | ![Driver grafici](docs/screenshots/installer-driver.jpg) |
+| **Installer**: Essential, Tipica, MAX o Workstation | **Driver**: NVIDIA ufficiali o Mesa, con la GPU rilevata |
+| ![Horizon Workstation](docs/screenshots/desktop-workstation.jpg) | ![App Store](docs/screenshots/app-store.jpg) |
+| **Horizon Workstation**: tema blu, Firefox, niente gaming | **App Store**: Flathub e repository |
+| ![Specsheet](docs/screenshots/app-specsheet.jpg) | ![Aggiornamenti](docs/screenshots/app-aggiornamenti.jpg) |
+| **Specsheet**: scheda tecnica del PC | **Aggiornamenti**: ISO firmate, anche offline |
+
+<a id="build"></a>
 
 ## Requisiti di build
 
@@ -28,7 +43,7 @@ anche la **ISO di aggiornamento** `out/updates/horizon-update-<versione>-amd64.i
 `UPDATE_BASE` di `config/horizon.conf`), firmata con la chiave `keys/horizon-update.key`
 (`make update-key` la crea una volta; non va in git: fanne una copia di sicurezza). Vedi `docs/UPDATES.md`.
 
-Per una nuova versione: cambia `HORIZON_VERSION` (e `UPDATE_BASE` = versione precedente) in
+Per una nuova versione: cambia `HORIZON_VERSION` (`UPDATE_BASE` resta la versione più vecchia da cui si può aggiornare) in
 `config/horizon.conf`, scrivi le novità in `releases/<versione>.md`, `make iso`, e salva in git il
 `releases/<versione>.md` e il `releases/<versione>.manifest` generato (base dei prossimi aggiornamenti).
 
