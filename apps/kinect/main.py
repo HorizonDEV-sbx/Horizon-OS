@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Horizon Kinect — il tablet come secondo schermo del PC.
+
+Crea uno schermo virtuale in Plasma (krfb-virtualmonitor, KDE) e lo trasmette in rete locale con il
+protocollo VNC, protetto da un codice di 6 cifre. L'app Horizon Kinect del tablet trova il PC da sola:
+ogni 2 secondi il PC annuncia sulla porta UDP 47800 nome, porta e risoluzione, e risponde alle
+richieste "HZK?" del tablet (utile quando il broadcast non passa, es. reti ospiti).
+"""
+import json
+import os
+import random
+import shutil
+import socket
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, "/usr/lib/horizon/python")
+sys.path.insert(0, os.path.join(HERE, "..", "common", "python"))
+
+from PySide6.QtCore import Property, QObject, QProcess, QTimer, Signal, Slot  # noqa: E402
+from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
+from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
+
+from horizon_common import setup_qml_engine  # noqa: E402
+
+DISCOVERY_PORT = 47800
+VNC_PORT = 5900
+MONITOR = "krfb-virtualmonitor"
+RESOLUTIONS = [
+    {"label": "Lenovo Tab M10 FHD Plus (1920 × 1200)", "w": 1920, "h": 1200},
+    {"label": "Tablet HD (1280 × 800)", "w": 1280, "h": 800},
+    {"label": "Tablet 2K (2560 × 1600)", "w": 2560, "h": 1600},
+    {"label": "Full HD (1920 × 1080)", "w": 1920, "h": 1080},
+]
+
+
+def local_addresses():
+    """Indirizzi IPv4 del PC nella rete locale (senza loopback)."""
+    out = []
+    try:
+        for line in os.popen("ip -4 -o addr show scope global 2>/dev/null"):
+            parts = line.split()
+            if "inet" in parts:
+                out.append(parts[parts.index("inet") + 1].split("/")[0])
+    except OSError:
+        pass
+    if not out:
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("10.255.255.255", 1))
+            out.append(s.getsockname()[0])
+            s.close()
+        except OSError:
+            pass
+    return out
+
+
+class Announcer(threading.Thread):
+    """Annuncia il PC al tablet: broadcast periodico + risposta alle domande "HZK?"."""
+
+    def __init__(self, info):
+        super().__init__(daemon=True)
+        self.info, self.stop = info, threading.Event()
+
+    def run(self):
+        msg = json.dumps(self.info).encode()
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("", DISCOVERY_PORT))
+            sock.settimeout(2.0)
+        except OSError:
+            return
+        last = 0.0
+        while not self.stop.is_set():
+            if time.monotonic() - last >= 2:
+                try:
+                    sock.sendto(msg, ("255.255.255.255", DISCOVERY_PORT))
+                except OSError:
+                    pass
+                last = time.monotonic()
+            try:
+                data, addr = sock.recvfrom(512)
+                if data.startswith(b"HZK?"):
+                    sock.sendto(msg, addr)
+            except (socket.timeout, OSError):
+                pass
+        sock.close()
+
+
+class Backend(QObject):
+    changed = Signal()
+    message = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self._proc, self._ann = None, None
+        self._code, self._state, self._log = "", "off", ""
+        self._res = 0
+        self._clients = 0
+
+    # --- proprietà ---
+    @Property(bool, constant=True)
+    def available(self):
+        return shutil.which(MONITOR) is not None
+
+    @Property(bool, constant=True)
+    def wayland(self):
+        return bool(os.environ.get("WAYLAND_DISPLAY"))
+
+    @Property(str, constant=True)
+    def resolutions(self):
+        return json.dumps(RESOLUTIONS)
+
+    @Property(int, notify=changed)
+    def resolution(self):
+        return self._res
+
+    @resolution.setter
+    def resolution(self, i):
+        self._res = max(0, min(int(i), len(RESOLUTIONS) - 1))
+        self.changed.emit()
+
+    @Property(str, notify=changed)
+    def state(self):          # off | starting | on
+        return self._state
+
+    @Property(str, notify=changed)
+    def code(self):
+        return self._code
+
+    @Property(str, notify=changed)
+    def addresses(self):
+        return json.dumps(local_addresses())
+
+    @Property(str, constant=True)
+    def hostname(self):
+        return socket.gethostname()
+
+    @Property(int, notify=changed)
+    def clients(self):
+        return self._clients
+
+    # --- azioni ---
+    @Slot()
+    def start(self):
+        if self._proc is not None:
+            return
+        r = RESOLUTIONS[self._res]
+        self._code = f"{random.randint(0, 999999):06d}"
+        self._state, self._clients = "starting", 0
+        self.changed.emit()
+        self._proc = QProcess(self)
+        self._proc.setProcessChannelMode(QProcess.MergedChannels)
+        self._proc.readyReadStandardOutput.connect(self._output)
+        self._proc.finished.connect(self._finished)
+        self._proc.start(MONITOR, ["--name", "Horizon Kinect", "--resolution", f"{r['w']}x{r['h']}",
+                                   "--password", self._code, "--port", str(VNC_PORT)])
+        self._ann = Announcer({"app": "horizon-kinect", "v": 1, "name": socket.gethostname(),
+                               "port": VNC_PORT, "w": r["w"], "h": r["h"]})
+        self._ann.start()
+        QTimer.singleShot(1500, self._started)
+
+    def _started(self):
+        if self._proc is not None and self._proc.state() == QProcess.Running:
+            self._state = "on"
+            self.changed.emit()
+
+    @Slot()
+    def stop(self):
+        if self._proc is not None:
+            self._proc.terminate()
+            if not self._proc.waitForFinished(3000):
+                self._proc.kill()
+
+    def _output(self):
+        text = bytes(self._proc.readAllStandardOutput()).decode("utf-8", "replace")
+        self._log = (self._log + text)[-4000:]
+        low = text.lower()
+        if "connect" in low and "disconnect" not in low:
+            self._clients += 1
+            self.changed.emit()
+        elif "disconnect" in low and self._clients > 0:
+            self._clients -= 1
+            self.changed.emit()
+
+    def _finished(self, code, _status):
+        failed = self._state == "starting" or (code != 0 and self._state != "off")
+        if self._ann:
+            self._ann.stop.set()
+        self._proc, self._ann = None, None
+        self._state, self._code, self._clients = "off", "", 0
+        self.changed.emit()
+        if failed and code != 0:
+            last = [ln for ln in self._log.strip().splitlines() if ln.strip()][-1:] or [f"codice {code}"]
+            self.message.emit("Lo schermo virtuale non è partito: " + last[0])
+
+    def shutdown(self):
+        self.stop()
+
+
+def main():
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("Horizon Kinect")
+    app.setDesktopFileName("org.horizon.kinect")
+    app.setWindowIcon(QIcon.fromTheme("horizon-kinect"))
+    qml = QQmlApplicationEngine()
+    setup_qml_engine(qml)
+    backend = Backend()
+    app.aboutToQuit.connect(backend.shutdown)
+    qml.rootContext().setContextProperty("backend", backend)
+    qml.load(os.path.join(HERE, "qml", "Main.qml"))
+    if not qml.rootObjects():
+        sys.exit(1)
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

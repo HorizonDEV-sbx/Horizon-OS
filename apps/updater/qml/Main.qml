@@ -24,6 +24,8 @@ ApplicationWindow {
     // Durante l'installazione la finestra non si chiude: un aggiornamento interrotto è peggio di uno lento
     onClosing: function(close) { if (backend.busy) { close.accepted = false; toast.show("Attendi la fine dell'aggiornamento") } }
 
+    Component.onCompleted: backend.fetchOnline(true)   // controllo online silenzioso all'apertura
+
     Connections {
         target: backend
         function onProgress(p, m) { win.pct = p; if (m) win.step = m }
@@ -110,7 +112,7 @@ ApplicationWindow {
                         text: backend.busy ? win.step
                              : backend.rebootNeeded ? "L'aggiornamento è installato. Al riavvio partirà la nuova versione."
                              : win.best ? "Versione attuale " + backend.version + "  ·  " + win.best.file + " (" + win.best.sizeText + ")"
-                             : "Il sistema è aggiornato. Le nuove versioni arrivano come ISO di aggiornamento."
+                             : "Il sistema è aggiornato. Le nuove versioni arrivano da Internet o come ISO di aggiornamento."
                     }
                     Text {
                         visible: win.error !== "" && !backend.busy
@@ -129,6 +131,12 @@ ApplicationWindow {
                         enabled: !backend.busy
                         text: "Installa " + (win.best ? win.best.version : "")
                         onClicked: { win.error = ""; win.pct = 0; win.step = "In attesa dell'autorizzazione"; backend.install(win.best.path) }
+                    }
+                    HButton {
+                        primary: false; enabled: !backend.busy && !backend.checkingOnline
+                        text: backend.checkingOnline ? (backend.onlinePct >= 0 ? "Download " + backend.onlinePct + "%" : "Ricerca online…")
+                                                     : "Cerca online"
+                        onClicked: backend.fetchOnline(false)
                     }
                     HButton { text: "Cerca di nuovo"; primary: false; enabled: !backend.busy; onClicked: backend.rescan() }
                 }

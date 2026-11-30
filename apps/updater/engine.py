@@ -501,6 +501,99 @@ def notify():
     return 0
 
 
+# ------------------------------------------------------------------ aggiornamenti via Internet
+# Le ISO di aggiornamento si pubblicano come file (asset) delle release GitHub del progetto: basta
+# trascinarle nella pagina della release. Il PC scarica la più recente in ~/Aggiornamenti; da lì segue
+# la strada di sempre (firma Ed25519 verificata prima di installare: GitHub non deve essere fidato).
+ONLINE_CONF = ("/etc/horizon/update-online.conf", "~/.config/horizon/update-online.conf")
+DEFAULT_REPO = "HorizonDEV-sbx/Horizon-OS"
+ASSET_RE = re.compile(r"^horizon-update-([0-9][0-9A-Za-z.~+-]*?)-amd64\.iso$")
+
+
+def online_config():
+    """enabled=true|false, repo=proprietario/nome (il file dell'utente vince su quello di sistema)."""
+    cfg = {"enabled": "true", "repo": DEFAULT_REPO}
+    home, _ = user_home()
+    for path in ONLINE_CONF:
+        path = path.replace("~", home, 1)
+        try:
+            for line in open(path, encoding="utf-8"):
+                k, sep, v = line.partition("=")
+                if sep and not k.strip().startswith("#"):
+                    cfg[k.strip()] = v.strip()
+        except OSError:
+            pass
+    cfg["enabled"] = cfg["enabled"].lower() not in ("false", "no", "0", "off")
+    return cfg
+
+
+def _get(url, timeout=30):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "horizon-update",
+                                               "Accept": "application/vnd.github+json"})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def check_online():
+    """ISO di aggiornamento pubblicate nelle release (non bozze né pre-release), dalla più recente."""
+    cfg = online_config()
+    with _get(f"https://api.github.com/repos/{cfg['repo']}/releases?per_page=30") as r:
+        releases = json.load(r)
+    out = []
+    for rel in releases:
+        if rel.get("draft") or rel.get("prerelease"):
+            continue
+        assets = {a["name"]: a for a in rel.get("assets", [])}
+        for name, a in assets.items():
+            m = ASSET_RE.match(name)
+            if m:
+                sha = assets.get(name + ".sha256")
+                out.append({"version": m.group(1).lower(), "name": name, "size": a["size"],
+                            "url": a["browser_download_url"], "sha_url": sha["browser_download_url"] if sha else "",
+                            "release": rel.get("tag_name", ""), "notes": rel.get("body") or ""})
+    out.sort(key=lambda i: vtuple(i["version"]), reverse=True)
+    return out
+
+
+def fetch():
+    """Scarica in ~/Aggiornamenti la versione più recente pubblicata, se è più nuova di quella installata.
+    Restituisce il percorso della ISO (anche se c'era già) oppure None."""
+    cur = current_version()
+    newer = [i for i in check_online() if vtuple(i["version"]) > vtuple(cur)]
+    if not newer:
+        return None
+    best = newer[0]
+    home, _ = user_home()
+    dest = os.path.join(home, "Aggiornamenti")
+    os.makedirs(dest, exist_ok=True)
+    target = os.path.join(dest, best["name"])
+    if os.path.isfile(target) and os.path.getsize(target) == best["size"] and describe(target, deep=False):
+        return target
+    want = ""
+    if best["sha_url"]:
+        with _get(best["sha_url"]) as r:
+            want = r.read().decode("utf-8", "replace").split()[0].lower()
+    part = target + ".part"            # non è una .iso: l'app e la notifica la ignorano finché non è completa
+    h, done = hashlib.sha256(), 0
+    try:
+        with _get(best["url"], timeout=60) as r, open(part, "wb") as f:
+            for chunk in iter(lambda: r.read(1 << 16), b""):
+                f.write(chunk)
+                h.update(chunk)
+                done += len(chunk)
+                progress(100 * done / max(1, best["size"]), f"Download di {best['name']}")
+        if done != best["size"] or (want and h.hexdigest() != want):
+            raise Fail("download incompleto o danneggiato: riprova")
+        os.replace(part, target)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+    if not describe(target, deep=False):
+        os.remove(target)
+        raise Fail(f"{best['name']} non è una ISO di aggiornamento valida")
+    return target
+
+
 # ------------------------------------------------------------------ CLI
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="horizon-update", description="Aggiornamenti di Horizon OS da ISO")
@@ -512,6 +605,8 @@ def main(argv=None):
     p.add_argument("--trust-iso-key", action="store_true",
                    help="per sistemi senza la chiave (es. 0.1.0): usa la chiave inclusa nella ISO")
     sub.add_parser("notify")
+    p = sub.add_parser("fetch"); p.add_argument("--if-enabled", action="store_true")
+    p = sub.add_parser("online"); p.add_argument("--json", action="store_true")
     sub.add_parser("dirs")
     a = ap.parse_args(argv)
 
@@ -538,6 +633,25 @@ def main(argv=None):
             print(not_update_reason(a.iso), file=sys.stderr)
             return 1
         print(json.dumps(i, ensure_ascii=False, indent=None if a.json else 1))
+    elif a.cmd == "online":
+        items = check_online()
+        if a.json:
+            print(json.dumps(items, ensure_ascii=False))
+        else:
+            for i in items:
+                print(f"{i['version']:10} {i['release']:10} {i['name']}")
+    elif a.cmd == "fetch":
+        if a.if_enabled and not online_config()["enabled"]:
+            return 0
+        try:
+            path = fetch()
+        except Fail as e:
+            print(f"ERROR {e}")
+            return 1
+        except OSError as e:                       # rete assente, GitHub non raggiungibile
+            print(f"ERROR nessuna connessione con il server degli aggiornamenti ({e})")
+            return 1
+        print(f"DONE {path}" if path else "DONE")
     elif a.cmd == "notify":
         return notify()
     elif a.cmd == "apply":

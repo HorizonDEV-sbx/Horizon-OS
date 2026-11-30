@@ -60,3 +60,6 @@ flatpak
 systemd-zram-generator
 # decorazione delle finestre in stile macOS (tema Aurorae "Horizon")
 kwin-style-aurorae
+
+# Horizon Kinect: schermo virtuale di Plasma trasmesso via VNC (krfb-virtualmonitor)
+krfb

@@ -5,7 +5,7 @@
 # SELinux u:object_r:system_file:s0 come quelli originali.
 #   docker run --rm --platform linux/amd64 -v "$PWD":/src horizon-tablet-tools bash /src/tablet/build-image.sh
 set -euo pipefail
-VERSION=0.1.0
+VERSION=0.2.0
 SRC=/src
 W=$SRC/tablet/work
 BASE_GZ=$(ls "$W"/download/lineage-21.0-*-arm64_bgN-signed.img.gz | tail -1)
@@ -25,6 +25,45 @@ cp --sparse=always "$W/base.img" "$IMG"
 truncate -s 4G "$IMG"
 resize2fs -f "$IMG" >/dev/null 2>&1
 e2fsck -fy -E unshare_blocks "$IMG" >/dev/null 2>&1 || [[ $? -le 1 ]]
+
+# --- via il launcher, le configurazioni iniziali e le app pesanti di LineageOS/Google (tablet più veloce) ---
+REMOVE="
+system/system_ext/priv-app/TrebuchetQuickStep
+system/system_ext/priv-app/LineageSetupWizard
+system/system_ext/priv-app/SetupWizard
+system/system_ext/priv-app/GoogleFeedback
+system/product/priv-app/Velvet
+system/product/priv-app/Wellbeing
+system/product/priv-app/AndroidAutoStub
+system/product/priv-app/GooglePartnerSetup
+system/product/priv-app/GoogleRestore
+system/product/priv-app/Eleven
+system/product/app/Recorder
+system/product/app/PhotoTable
+system/product/app/Gallery2
+system/product/app/Etar
+system/product/app/MarkupGoogle
+system/product/app/talkback
+system/product/app/ApertureLensLauncher
+system/product/app/ThemesStub
+system/product/overlay/TrebuchetOverlay.apk
+system/product/overlay/TrebuchetQuickStep__lineage_arm64_bgN__auto_generated_rro_product.apk
+system/product/overlay/LineageSetupWizard__lineage_arm64_bgN__auto_generated_rro_product.apk
+system/product/overlay/GmsSetupWizardOverlay.apk
+"
+MNT=$(mktemp -d)
+mount -o loop,rw "$IMG" "$MNT"
+freed=0
+for p in $REMOVE; do
+  if [[ -e $MNT/$p ]]; then
+    freed=$(( freed + $(du -sk "$MNT/$p" | cut -f1) ))
+    rm -rf "${MNT:?}/$p"
+  else
+    log "non trovato (già assente): $p"
+  fi
+done
+sync; umount "$MNT"; rmdir "$MNT"
+log "rimossi launcher e configurazioni di LineageOS/Google e app pesanti: $(( freed / 1024 )) MB"
 
 printf 'u:object_r:system_file:s0\0' > "$W/label"
 dbg() { debugfs -w -R "$1" "$IMG" >/dev/null 2>&1; }
@@ -52,10 +91,17 @@ put "$W/bootanimation.zip" /system/product/media/bootanimation.zip 644
 log "animazione di avvio Horizon"
 
 # --- Horizon Launcher ---
-[[ -f $W/launcher/HorizonLauncher.apk ]] || bash "$SRC/tablet/build-launcher.sh"
+[[ -f $W/launcher/HorizonLauncher.apk && -f $W/kinect/HorizonKinect.apk ]] || bash "$SRC/tablet/build-apps.sh"
 mkd /system/product/app/HorizonLauncher
 put "$W/launcher/HorizonLauncher.apk" /system/product/app/HorizonLauncher/HorizonLauncher.apk 644
-log "Horizon Launcher"
+mkd /system/product/app/HorizonKinect
+put "$W/kinect/HorizonKinect.apk" /system/product/app/HorizonKinect/HorizonKinect.apk 644
+[[ -f $W/setup/HorizonSetup.apk ]] || bash "$SRC/tablet/build-apps.sh"
+mkd /system/product/priv-app/HorizonSetup
+put "$W/setup/HorizonSetup.apk" /system/product/priv-app/HorizonSetup/HorizonSetup.apk 644
+put "$SRC/tablet/setup/privapp-permissions-org.horizon.setup.xml" \
+    /system/product/etc/permissions/privapp-permissions-org.horizon.setup.xml 644
+log "Horizon Launcher, Horizon Kinect e Horizon Setup"
 
 # --- nome e versione ---
 debugfs -R "dump /system/build.prop $W/build.prop" "$IMG" >/dev/null 2>&1
@@ -66,13 +112,22 @@ grep -q '^ro.horizon.version=' "$W/build.prop" || cat >> "$W/build.prop" <<EOF
 # Horizon OS Tablet
 ro.horizon.version=$VERSION
 ro.horizon.base=$base_id
+# italiano e ora italiana di serie
+ro.product.locale=it-IT
+persist.sys.timezone=Europe/Rome
+# configurazione iniziale: solo Horizon Setup
+ro.setupwizard.mode=DISABLED
+# primo avvio più rapido: le app si ottimizzano dopo, a tablet inattivo e in carica
+pm.dexopt.first-boot=verify
+pm.dexopt.boot-after-ota=verify
 EOF
 put "$W/build.prop" /system/build.prop 600
 log "build.prop: Horizon OS Tablet $VERSION"
 
 # --- controllo e dimensione finale: mai più grande della GSI originale (che entra nella partizione) ---
 e2fsck -fn "$IMG" >/dev/null 2>&1 || { e2fsck -fn "$IMG" | tail -5; echo "filesystem con errori"; exit 1; }
-resize2fs -M "$IMG" >/dev/null 2>&1
+e2fsck -fy "$IMG" >/dev/null 2>&1 || true      # dopo il mount resize2fs vuole un controllo completo e recente
+resize2fs -M "$IMG" >/dev/null 2>&1 || { resize2fs -M "$IMG"; exit 1; }
 MIN=$(dumpe2fs -h "$IMG" 2>/dev/null | awk -F: '/^Block count/{gsub(/ /,"",$2); print $2}')
 (( MIN <= BASE_BLOCKS )) || { echo "immagine troppo grande: $MIN blocchi > $BASE_BLOCKS della GSI originale"; exit 1; }
 resize2fs "$IMG" "$BASE_BLOCKS" >/dev/null 2>&1

@@ -27,12 +27,14 @@ class Backend(QObject):
     progress = Signal(int, str)
     finished = Signal(bool, str)
     message = Signal(str)
+    onlineChanged = Signal()
 
     def __init__(self, extra=None):
         super().__init__()
         self._updates, self._history, self._busy, self._done = "[]", "[]", False, False
         self._extra = [os.path.abspath(p) for p in (extra or [])]
         self._proc, self._last = None, ""
+        self._net, self._netLast, self._netPct = None, "", -1
         home, _user = engine.user_home()
         self._folder = os.path.join(home, "Aggiornamenti")
         os.makedirs(self._folder, exist_ok=True)
@@ -62,6 +64,48 @@ class Backend(QObject):
     @Property(bool, notify=busyChanged)
     def rebootNeeded(self):
         return self._done or os.path.exists("/run/reboot-required")
+
+    @Property(bool, notify=onlineChanged)
+    def checkingOnline(self):
+        return self._net is not None
+
+    @Property(int, notify=onlineChanged)
+    def onlinePct(self):
+        return self._netPct
+
+    # --- aggiornamenti via Internet (release GitHub) ---
+    @Slot(bool)
+    def fetchOnline(self, quiet=False):
+        if self._net is not None:
+            return
+        self._netLast, self._netPct, self._netQuiet = "", -1, quiet
+        self._net = QProcess(self)
+        self._net.setProcessChannelMode(QProcess.MergedChannels)
+        self._net.readyReadStandardOutput.connect(self._netOutput)
+        self._net.finished.connect(self._netFinished)
+        self._net.start(sys.executable, [ENGINE, "fetch"])
+        self.onlineChanged.emit()
+
+    def _netOutput(self):
+        for line in bytes(self._net.readAllStandardOutput()).decode("utf-8", "replace").splitlines():
+            if line.startswith("PROGRESS "):
+                self._netPct = int(line.split()[1])
+                self.onlineChanged.emit()
+            elif line.startswith(("ERROR ", "DONE")):
+                self._netLast = line
+
+    def _netFinished(self, code, _status):
+        last, quiet = self._netLast, self._netQuiet
+        self._net = None
+        self.onlineChanged.emit()
+        if last.startswith("DONE "):
+            self.message.emit("Scaricato " + os.path.basename(last[5:]))
+            self.rescan()
+        elif last == "DONE":
+            if not quiet:
+                self.message.emit("Nessuna versione più nuova online")
+        elif not quiet:
+            self.message.emit(last.removeprefix("ERROR ") or f"Ricerca online non riuscita (errore {code})")
 
     # --- ricerca ---
     @Slot()

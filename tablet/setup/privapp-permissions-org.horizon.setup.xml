@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permessi privilegiati di Horizon Setup: senza questo elenco Android non si avvia (privapp enforce). -->
+<permissions>
+    <privapp-permissions package="org.horizon.setup">
+        <permission name="android.permission.WRITE_SECURE_SETTINGS"/>
+        <permission name="android.permission.MODIFY_DAY_NIGHT_MODE"/>
+        <permission name="android.permission.CHANGE_OVERLAY_PACKAGES"/>
+    </privapp-permissions>
+</permissions>

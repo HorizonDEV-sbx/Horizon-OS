@@ -1,0 +1,10 @@
+[Unit]
+Description=Horizon OS: aggiornamenti via Internet (release GitHub del progetto)
+After=network-online.target
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+# Scarica la nuova ISO in ~/Aggiornamenti: la notifica arriva da horizon-update-watch.path
+ExecStart=/usr/bin/horizon-update fetch --if-enabled
+Nice=10

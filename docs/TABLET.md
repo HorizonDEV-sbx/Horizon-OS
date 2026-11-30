@@ -144,7 +144,7 @@ docker build --platform linux/amd64 -t horizon-tablet-tools tablet/
 ```
 
 ```bash
-docker run --rm --platform linux/amd64 -v "$PWD":/src horizon-tablet-tools bash /src/tablet/build-launcher.sh
+docker run --rm --platform linux/amd64 -v "$PWD":/src horizon-tablet-tools bash /src/tablet/build-apps.sh
 ```
 
 ```bash

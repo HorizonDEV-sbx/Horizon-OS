@@ -11,7 +11,7 @@ AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore updater; do
+for app in specsheet neo-diagnostics appstore updater kinect; do
   mkdir -p "$H/apps/$app"
   rsync -a --exclude system --exclude '__pycache__' "$AP/$app/" "$H/apps/$app/"
 done
@@ -37,6 +37,7 @@ wrapper horizon-specsheet            /usr/lib/horizon/apps/specsheet/main.py
 wrapper horizon-neo-diagnostics-gui  /usr/lib/horizon/apps/neo-diagnostics/main.py
 wrapper horizon-appstore             /usr/lib/horizon/apps/appstore/main.py
 wrapper horizon-update-gui           /usr/lib/horizon/apps/updater/main.py
+wrapper horizon-kinect               /usr/lib/horizon/apps/kinect/main.py
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
 ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 
@@ -62,10 +63,10 @@ in_chroot systemctl enable horizon-neo-diagnostics.timer horizon-flatpak-appstre
 mkdir -p "$CHROOT/usr/share/horizon/keys" "$CHROOT/usr/lib/systemd/user" "$CHROOT/usr/share/user-tmpfiles.d" \
          "$CHROOT/etc/skel/Aggiornamenti"
 install -m644 "$SRC/config/keys/horizon-update.pub" "$CHROOT/usr/share/horizon/keys/"
-install -m644 "$AP"/updater/system/horizon-update-*.{path,service} "$CHROOT/usr/lib/systemd/user/"
+install -m644 "$AP"/updater/system/horizon-update-*.{path,service,timer} "$CHROOT/usr/lib/systemd/user/"
 install -m644 "$AP/updater/system/horizon-tmpfiles.conf" "$CHROOT/usr/share/user-tmpfiles.d/horizon.conf"
 printf '[Desktop Entry]\nIcon=horizon-update\n' > "$CHROOT/etc/skel/Aggiornamenti/.directory"
-in_chroot systemctl --global enable horizon-update-watch.path horizon-update-login.service
+in_chroot systemctl --global enable horizon-update-watch.path horizon-update-login.service horizon-update-online.timer
 
 # Profili hardware Neo (Fase 7)
 if [[ -d "$SRC/neo" ]]; then

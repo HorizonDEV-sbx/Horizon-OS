@@ -176,7 +176,7 @@ def cmd_start(a):
            "-accel", "tcg,thread=multi,tb-size=1024", "-display", "none",
            "-vga", "none", "-device", "VGA,edid=on,xres=1920,yres=1080",
            "-device", "qemu-xhci", "-device", "usb-tablet",
-           "-nic", "user,model=virtio-net-pci",
+           "-nic", "user,model=virtio-net-pci" + "".join(f",hostfwd={f}" for f in os.environ.get("HZ_HOSTFWD", "").split() if f),
            "-qmp", f"unix:{st['qmp']},server=on,wait=off",
            "-chardev", f"socket,id=s0,path={st['serial']},server=on,wait=off,logfile={st['serial_log']},logappend=on",
            "-serial", "chardev:s0", "-pidfile", st["pidfile"], "-daemonize", "-no-reboot"]

@@ -85,6 +85,8 @@ public class HomeActivity extends Activity {
     private View desktopClock;
     private FrameLayout root;
     private SharedPreferences prefs;
+    private volatile String updateName, updateUrl;     // app Horizon più nuova trovata online
+    static final String REPO = "HorizonDEV-sbx/Horizon-OS";
 
     static class App {
         final ComponentName component;
@@ -135,7 +137,76 @@ public class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        renderPinned();
         updateHint();
+        checkOnline();
+    }
+
+    // ------------------------------------------------------------------ aggiornamenti via Internet
+    // Le nuove versioni delle app Horizon si pubblicano nelle release GitHub del progetto
+    // (HorizonLauncher-0.2.1.apk, HorizonKinect-0.2.1.apk...). Al massimo un controllo ogni 6 ore.
+    private void checkOnline() {
+        long last = prefs.getLong("online_check", 0);
+        if (System.currentTimeMillis() - last < 6 * 3600 * 1000L) return;
+        prefs.edit().putLong("online_check", System.currentTimeMillis()).apply();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                            new java.net.URL("https://api.github.com/repos/" + REPO + "/releases?per_page=20").openConnection();
+                    c.setRequestProperty("Accept", "application/vnd.github+json");
+                    c.setRequestProperty("User-Agent", "horizon-launcher");
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(20000);
+                    java.io.InputStream in = c.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
+                    in.close();
+                    org.json.JSONArray rels = new org.json.JSONArray(bo.toString("UTF-8"));
+                    String[][] apps = {{"HorizonLauncher", getPackageName(), "Horizon"},
+                                       {"HorizonKinect", "org.horizon.kinect", "Horizon Kinect"}};
+                    for (String[] a : apps) {
+                        String installed;
+                        try { installed = getPackageManager().getPackageInfo(a[1], 0).versionName; }
+                        catch (Exception e) { continue; }
+                        String bestV = installed, bestUrl = null;
+                        for (int i = 0; i < rels.length(); i++) {
+                            org.json.JSONObject r = rels.getJSONObject(i);
+                            if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
+                            org.json.JSONArray as = r.optJSONArray("assets");
+                            for (int j = 0; as != null && j < as.length(); j++) {
+                                String n = as.getJSONObject(j).optString("name");
+                                if (n.startsWith(a[0] + "-") && n.endsWith(".apk")) {
+                                    String v = n.substring(a[0].length() + 1, n.length() - 4);
+                                    if (newer(v, bestV)) { bestV = v; bestUrl = as.getJSONObject(j).optString("browser_download_url"); }
+                                }
+                            }
+                        }
+                        if (bestUrl != null) {
+                            updateName = a[2] + " " + bestV;
+                            updateUrl = bestUrl;
+                            runOnUiThread(new Runnable() { @Override public void run() { updateHint(); } });
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {       // niente rete: si riprova più tardi
+                }
+            }
+        }).start();
+    }
+
+    static boolean newer(String a, String b) {
+        String[] x = a.split("[.-]"), y = b.split("[.-]");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? num(x[i]) : 0, q = i < y.length ? num(y[i]) : 0;
+            if (p != q) return p > q;
+        }
+        return false;
+    }
+
+    static int num(String s) {
+        try { return Integer.parseInt(s.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; }
     }
 
     // Sulla Home la barra di Horizon sostituisce quella di Android (barra di navigazione e taskbar dei
@@ -218,6 +289,25 @@ public class HomeActivity extends Activity {
             hint.setText("Tocca qui per usare Horizon come schermata Home");
             hint.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { requestHomeRole(); }
+            });
+            hint.setVisibility(View.VISIBLE);
+        } else if (updateUrl != null) {
+            hint.setText("Disponibile " + updateName + ": tocca per scaricarlo e installarlo");
+            hint.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startSafely(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(updateUrl)));
+                }
+            });
+            hint.setVisibility(View.VISIBLE);
+        } else if (!usageAllowed() && !prefs.getBoolean("usage_hint_done", false)) {
+            hint.setText("Tocca per vedere nella barra le app aperte (attiva Horizon nell'elenco)");
+            hint.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    prefs.edit().putBoolean("usage_hint_done", true).apply();
+                    Intent i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                            .setData(android.net.Uri.parse("package:" + getPackageName()));
+                    if (!startSafely(i)) startSafely(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                }
             });
             hint.setVisibility(View.VISIBLE);
         } else if ((getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
@@ -310,7 +400,11 @@ public class HomeActivity extends Activity {
 
     private void renderPinned() {
         pinnedRow.removeAllViews();
-        for (final App a : pinnedApps()) {
+        List<App> pinned = pinnedApps();
+        List<App> all = new ArrayList<>(pinned);
+        List<App> recent = recentApps(pinned);
+        all.addAll(recent);
+        for (final App a : all) {
             FrameLayout circle = new FrameLayout(this);
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.OVAL);
@@ -320,6 +414,14 @@ public class HomeActivity extends Activity {
             icon.setImageDrawable(a.icon);
             circle.addView(icon, new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER));
             circle.setContentDescription(a.label);
+            if (recent.contains(a)) {          // puntino viola: app aperta di recente
+                View dot = new View(this);
+                GradientDrawable dg = new GradientDrawable();
+                dg.setColor(ACCENT);
+                dg.setCornerRadius(dp(3));
+                dot.setBackground(dg);
+                circle.addView(dot, new FrameLayout.LayoutParams(dp(14), dp(4), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+            }
             circle.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { launch(a); }
             });
@@ -451,8 +553,14 @@ public class HomeActivity extends Activity {
                 cell.setOrientation(LinearLayout.VERTICAL);
                 cell.setGravity(Gravity.CENTER_HORIZONTAL);
                 cell.setPadding(dp(4), dp(8), dp(4), dp(8));
+                FrameLayout circle = new FrameLayout(HomeActivity.this);
+                GradientDrawable cbg = new GradientDrawable();
+                cbg.setShape(GradientDrawable.OVAL);
+                cbg.setColor(CIRCLE);
+                circle.setBackground(cbg);
                 ImageView i = new ImageView(HomeActivity.this);
-                cell.addView(i, new LinearLayout.LayoutParams(dp(58), dp(58)));
+                circle.addView(i, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+                cell.addView(circle, new LinearLayout.LayoutParams(dp(68), dp(68)));
                 TextView t = new TextView(HomeActivity.this);
                 t.setTextColor(TEXT);
                 t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -462,7 +570,7 @@ public class HomeActivity extends Activity {
                 cell.addView(t);
             }
             App a = shown.get(p);
-            ((ImageView) cell.getChildAt(0)).setImageDrawable(a.icon);
+            ((ImageView) ((FrameLayout) cell.getChildAt(0)).getChildAt(0)).setImageDrawable(a.icon);
             ((TextView) cell.getChildAt(1)).setText(a.label);
             return cell;
         }
@@ -521,12 +629,58 @@ public class HomeActivity extends Activity {
             firstNonNull(findPackage("com.google.android.documentsui"), findPackage("com.android.documentsui")),
             resolve(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
             findPackage("com.android.settings"),
+            findPackage("org.horizon.kinect"),
         };
         for (App a : defaults) if (a != null && !out.contains(a)) out.add(a);
         return out;
     }
 
     private static App firstNonNull(App a, App b) { return a != null ? a : b; }
+
+    /** App usate nelle ultime 12 ore (al massimo 4, escluse quelle fissate). Serve "Accesso ai dati di utilizzo". */
+    private List<App> recentApps(List<App> pinned) {
+        List<App> out = new ArrayList<>();
+        if (!usageAllowed()) return out;
+        try {
+            android.app.usage.UsageStatsManager um =
+                    (android.app.usage.UsageStatsManager) getSystemService("usagestats");
+            long now = System.currentTimeMillis();
+            // eventi "app in primo piano" delle ultime 12 ore: aggiornati subito (le statistiche aggregate no)
+            android.app.usage.UsageEvents ev = um.queryEvents(now - 12 * 3600 * 1000L, now);
+            android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event();
+            java.util.LinkedHashMap<String, Long> last = new java.util.LinkedHashMap<>();
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e);
+                if (e.getEventType() == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND)
+                    last.put(e.getPackageName(), e.getTimeStamp());
+            }
+            List<java.util.Map.Entry<String, Long>> byTime = new ArrayList<>(last.entrySet());
+            Collections.sort(byTime, new Comparator<java.util.Map.Entry<String, Long>>() {
+                @Override public int compare(java.util.Map.Entry<String, Long> x, java.util.Map.Entry<String, Long> y) {
+                    return Long.compare(y.getValue(), x.getValue());
+                }
+            });
+            for (java.util.Map.Entry<String, Long> en : byTime) {
+                String pkg = en.getKey();
+                if (pkg.equals(getPackageName()) || pkg.equals("org.horizon.setup")) continue;
+                App a = findPackage(pkg);
+                if (a == null || pinned.contains(a) || out.contains(a)) continue;
+                out.add(a);
+                if (out.size() >= 4) break;
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private boolean usageAllowed() {
+        try {
+            android.app.AppOpsManager ops = (android.app.AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            return ops.checkOpNoThrow("android:get_usage_stats", android.os.Process.myUid(), getPackageName())
+                    == android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     private void togglePin(App a) {
         List<App> cur = pinnedApps();
