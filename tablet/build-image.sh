@@ -5,7 +5,7 @@
 # SELinux u:object_r:system_file:s0 come quelli originali.
 #   docker run --rm --platform linux/amd64 -v "$PWD":/src horizon-tablet-tools bash /src/tablet/build-image.sh
 set -euo pipefail
-VERSION=0.2.0
+VERSION=0.2.1
 SRC=/src
 W=$SRC/tablet/work
 BASE_GZ=$(ls "$W"/download/lineage-21.0-*-arm64_bgN-signed.img.gz | tail -1)

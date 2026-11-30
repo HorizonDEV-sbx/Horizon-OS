@@ -31,12 +31,14 @@ im = Image.open(sys.argv[1]).convert("RGB")
 im.thumbnail((2560, 2560))
 im.save(sys.argv[2], "JPEG", quality=86, optimize=True)
 PY2
+  local MIN
+  MIN=$(sed -n 's/.*android:minSdkVersion="\([0-9]*\)".*/\1/p' "$L/AndroidManifest.xml" | head -1)
   aapt package -f -m -J "$OUT/gen" -M "$L/AndroidManifest.xml" -S "$OUT/res" -A "$OUT/assets" \
-    -I "$JAR" --min-sdk-version 29 --target-sdk-version 34 -F "$OUT/unsigned.apk"
+    -I "$JAR" --min-sdk-version "$MIN" --target-sdk-version 34 -F "$OUT/unsigned.apk"
   javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$OUT/classes" \
     $(find "$L/src" "$OUT/gen" -name '*.java') 2>&1 | grep -v -E 'warning: \[options\]|^[0-9]+ warnings?$' || true
   [[ -n $(find "$OUT/classes" -name '*.class' | head -1) ]] || { echo "compilazione di $NAME fallita"; exit 1; }
-  dalvik-exchange --dex --min-sdk-version=26 --output="$OUT/classes.dex" "$OUT/classes"
+  dalvik-exchange --dex --min-sdk-version="$MIN" --output="$OUT/classes.dex" "$OUT/classes"
   (cd "$OUT" && zip -q -j unsigned.apk classes.dex)
   zipalign -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
   apksigner sign --ks "$KEYS/horizon-tablet.jks" --ks-key-alias horizon \

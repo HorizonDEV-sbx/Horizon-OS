@@ -33,6 +33,8 @@ RESOLUTIONS = [
     {"label": "Tablet HD (1280 × 800)", "w": 1280, "h": 800},
     {"label": "Tablet 2K (2560 × 1600)", "w": 2560, "h": 1600},
     {"label": "Full HD (1920 × 1080)", "w": 1920, "h": 1080},
+    {"label": "Telefono (2400 × 1080)", "w": 2400, "h": 1080},
+    {"label": "Telefono compatto (1600 × 720)", "w": 1600, "h": 720},
 ]
 
 

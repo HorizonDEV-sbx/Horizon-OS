@@ -123,7 +123,7 @@ ApplicationWindow {
                         id: resCol
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 18; spacing: 10
-                        Text { text: "Risoluzione del tablet"; color: Theme.text; font.pixelSize: 16; font.bold: true }
+                        Text { text: "Risoluzione del tablet o del telefono"; color: Theme.text; font.pixelSize: 16; font.bold: true }
                         Flow {
                             Layout.fillWidth: true; spacing: 10
                             Repeater {
@@ -162,9 +162,9 @@ ApplicationWindow {
                         Repeater {
                             model: [
                                 "1.  Premi Avvia: Plasma aggiunge lo schermo \"Horizon Kinect\".",
-                                "2.  Sul tablet apri Horizon Kinect, scegli questo PC e scrivi il codice.",
+                                "2.  Sul tablet o sul telefono apri Horizon Kinect, scegli questo PC e scrivi il codice.",
                                 "3.  Sposta le finestre sul tablet. Per decidere da che lato sta: Impostazioni → Schermi.",
-                                "Sul tablet: tocca = clic, tieni premuto = clic destro, due dita = scorri."
+                                "Sul tablet o sul telefono: tocca = clic, tieni premuto = clic destro, due dita = scorri o zoom."
                             ]
                             delegate: Text {
                                 required property string modelData
