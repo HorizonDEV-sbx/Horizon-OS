@@ -44,3 +44,7 @@ grub-pc-bin
 grub2-common
 efibootmgr
 mokutil
+
+# Ora di sistema dalla rete: senza, un PC con l'orologio indietro (batteria della scheda madre scarica)
+# fa fallire apt-get update nell'installer ("Release file ... is not valid yet")
+systemd-timesyncd

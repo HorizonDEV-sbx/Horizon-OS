@@ -120,10 +120,14 @@ def wait_stopped(name, timeout):
 
 
 def phase_install(mode, fw, r, e):
-    iso = sorted(f for f in os.listdir(os.path.join(ROOT, "out")) if f.endswith(".iso"))[-1]
+    iso = os.environ.get("HZ_ISO") or sorted(f for f in os.listdir(os.path.join(ROOT, "out")) if f.endswith(".iso"))[-1]
     start(r.name, iso=os.path.join(ROOT, "out", iso), new_disk=True, diag=True, mode=fw)
     r.login("horizon")
     print("[test] live: login seriale ok", flush=True)
+    if os.environ.get("HZ_LIVE_DATE"):
+        # PC con l'orologio indietro (es. HZ_LIVE_DATE=2026-11-15): niente NTP, data sbagliata nel sistema live
+        print("[test] data del sistema live:", r.sh("sudo systemctl stop systemd-timesyncd 2>/dev/null; "
+              f"sudo date -u -s '{os.environ['HZ_LIVE_DATE']}' >/dev/null; date -u"), flush=True)
     r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
     r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
     time.sleep(45)  # Calamares ricontrolla i requisiti (rete) ogni 5 s

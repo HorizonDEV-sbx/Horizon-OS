@@ -182,6 +182,8 @@ def cmd_start(a):
            "-serial", "chardev:s0", "-pidfile", st["pidfile"], "-daemonize", "-no-reboot"]
     if a.autotest:
         cmd += ["-smbios", "type=1,product=horizon-autotest"]
+    if os.environ.get("HZ_RTC"):          # es. HZ_RTC=2016-01-01: orologio della "scheda madre" sbagliato
+        cmd += ["-rtc", f"base={os.environ['HZ_RTC']}"]
     disk = a.disk_file or os.path.join(RUNS, f"disk-{a.name}.qcow2")
     if a.disk:
         if not os.path.exists(disk) or a.new_disk:
