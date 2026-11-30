@@ -42,6 +42,11 @@ PY2
   apksigner sign --ks "$KEYS/horizon-tablet.jks" --ks-key-alias horizon \
     --ks-pass "file:$KEYS/horizon-tablet.pass" --out "$OUT/$NAME.apk" "$OUT/aligned.apk"
   apksigner verify "$OUT/$NAME.apk"
+  # copia con la versione nel nome: è il file da trascinare nella release GitHub (aggiornamento via Internet)
+  local ver
+  ver=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$L/AndroidManifest.xml" | head -1)
+  mkdir -p "$OUTDIR/out/app"
+  cp "$OUT/$NAME.apk" "$OUTDIR/out/app/$NAME-$ver.apk"
   ls -l "$OUT/$NAME.apk"
 }
 
