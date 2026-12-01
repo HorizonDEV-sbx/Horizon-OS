@@ -8,7 +8,8 @@ Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver 
 > delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
 > verificare su hardware reale).
 
-Sito di presentazione: `docs/index.html` (GitHub Pages, cartella `docs/`).
+Sito di presentazione: <https://horizondev-sbx.github.io/Horizon-OS/> (`docs/index.html`, GitHub Pages).
+Wiki con guida utente, app e sviluppo: <https://horizondev-sbx.github.io/Horizon-OS-Wiki/> (repo [Horizon-OS-Wiki](https://github.com/HorizonDEV-sbx/Horizon-OS-Wiki)).
 
 ![Il desktop di Horizon OS](docs/screenshots/desktop.jpg)
 
