@@ -8,7 +8,7 @@ richieste "HZK?" del tablet (utile quando il broadcast non passa, es. reti ospit
 """
 import json
 import os
-import random
+import secrets
 import shutil
 import socket
 import sys
@@ -27,6 +27,7 @@ from horizon_common import setup_qml_engine  # noqa: E402
 
 DISCOVERY_PORT = 47800
 VNC_PORT = 5900
+IDLE_STOP = 600            # secondi senza dispositivi collegati prima di spegnere lo schermo virtuale
 MONITOR = "krfb-virtualmonitor"
 RESOLUTIONS = [
     {"label": "Lenovo Tab M10 FHD Plus (1920 × 1200)", "w": 1920, "h": 1200},
@@ -152,7 +153,9 @@ class Backend(QObject):
         if self._proc is not None:
             return
         r = RESOLUTIONS[self._res]
-        self._code = f"{random.randint(0, 999999):06d}"
+        # 8 cifre (il massimo della password VNC): 100 milioni di combinazioni, generate con secrets
+        self._code = f"{secrets.randbelow(10 ** 8):08d}"
+        self._idle = time.monotonic()
         self._state, self._clients = "starting", 0
         self.changed.emit()
         self._proc = QProcess(self)
@@ -165,6 +168,19 @@ class Backend(QObject):
                                "port": VNC_PORT, "w": r["w"], "h": r["h"]})
         self._ann.start()
         QTimer.singleShot(1500, self._started)
+        # Sicurezza: senza nessun dispositivo collegato lo schermo virtuale si spegne dopo 10 minuti
+        self._watch = QTimer(self)
+        self._watch.timeout.connect(self._idleCheck)
+        self._watch.start(15000)
+
+    def _idleCheck(self):
+        if self._proc is None:
+            self._watch.stop()
+        elif self._clients > 0:
+            self._idle = time.monotonic()
+        elif time.monotonic() - self._idle > IDLE_STOP:
+            self.message.emit("Nessun dispositivo collegato da 10 minuti: schermo virtuale spento")
+            self.stop()
 
     def _started(self):
         if self._proc is not None and self._proc.state() == QProcess.Running:

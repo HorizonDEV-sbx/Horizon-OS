@@ -359,12 +359,36 @@ def verify_tree(mnt, trust_iso_key):
             raise Fail(f"file danneggiato: {rel} (copia di nuovo la ISO)")
 
 
+STAGING = f"{STATE}/staging"
+
+
+def _private_copy(path):
+    """Copia la ISO in /var/lib/horizon/staging (0700, root) e restituisce il percorso della copia."""
+    os.makedirs(STATE, exist_ok=True)
+    shutil.rmtree(STAGING, ignore_errors=True)
+    os.makedirs(STAGING, mode=0o700)
+    os.chmod(STAGING, 0o700)
+    dst = os.path.join(STAGING, "update.iso")
+    # O_NOFOLLOW: il file aperto è quello indicato, non un collegamento cambiato nel frattempo
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(fd, "rb") as src, open(dst, "wb") as out:
+        if not os.path.isfile(path) or os.fstat(src.fileno()).st_size > 4 << 30:
+            raise Fail("file non valido")
+        shutil.copyfileobj(src, out, 1 << 20)
+    os.chmod(dst, 0o600)
+    return dst
+
+
 def apply(path, force=False, trust_iso_key=False):
     if os.geteuid() != 0:
         raise Fail("servono i privilegi di amministratore")
     path = os.path.realpath(path)
     if not (os.path.isfile(path) and path.lower().endswith(".iso")):
         raise Fail("file non valido")
+    # Sicurezza: la ISO sta in una cartella dell'utente, che potrebbe cambiarla dopo la verifica della
+    # firma. Si lavora su una copia in una cartella accessibile solo a root (0.2.7).
+    origin = path
+    path = _private_copy(path)
     hdr = iso_header(path)
     ids = parse_app_id(hdr[1]) if hdr else None
     if not ids:
@@ -376,7 +400,7 @@ def apply(path, force=False, trust_iso_key=False):
         raise Fail(f"questo aggiornamento richiede almeno la versione {ids[1]} (attuale {cur})")
 
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
-    say(f"=== aggiornamento {cur} -> {ids[0]} da {path}")
+    say(f"=== aggiornamento {cur} -> {ids[0]} da {origin}")
     # Un aggiornamento interrotto a metà è peggio di uno lento: ignoriamo la chiusura dell'app
     for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)

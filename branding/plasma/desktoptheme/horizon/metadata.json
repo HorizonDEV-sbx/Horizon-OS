@@ -6,7 +6,7 @@
         "Id": "horizon",
         "License": "LGPL",
         "Name": "Horizon",
-        "Version": "0.2.6"
+        "Version": "0.2.7"
     },
     "X-Plasma-API": "5.0"
 }

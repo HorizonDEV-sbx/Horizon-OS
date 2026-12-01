@@ -86,7 +86,9 @@ public class HomeActivity extends Activity {
     private FrameLayout root;
     private SharedPreferences prefs;
     private volatile String updateName, updateUrl;     // app Horizon più nuova trovata online
-    static final String REPO = "HorizonDEV-sbx/Horizon-OS";
+    // dove si pubblicano le nuove versioni delle app (release GitHub)
+    static final String REPO_TABLET = "HorizonDEV-sbx/Horizon-OS-Tablet";
+    static final String REPO_KINECT = "HorizonDEV-sbx/Horizon-Kinect";
 
     static class App {
         final ComponentName component;
@@ -152,21 +154,11 @@ public class HomeActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    java.net.HttpURLConnection c = (java.net.HttpURLConnection)
-                            new java.net.URL("https://api.github.com/repos/" + REPO + "/releases?per_page=20").openConnection();
-                    c.setRequestProperty("Accept", "application/vnd.github+json");
-                    c.setRequestProperty("User-Agent", "horizon-launcher");
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(20000);
-                    java.io.InputStream in = c.getInputStream();
-                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
-                    in.close();
-                    org.json.JSONArray rels = new org.json.JSONArray(bo.toString("UTF-8"));
-                    String[][] apps = {{"HorizonLauncher", getPackageName(), "Horizon"},
-                                       {"HorizonKinect", "org.horizon.kinect", "Horizon Kinect"}};
+                    String[][] apps = {{"HorizonLauncher", getPackageName(), "Horizon", REPO_TABLET},
+                                       {"HorizonKinect", "org.horizon.kinect", "Horizon Kinect", REPO_KINECT}};
                     for (String[] a : apps) {
+                        org.json.JSONArray rels;
+                        try { rels = releases(a[3]); } catch (Exception e) { continue; }
                         String installed;
                         try { installed = getPackageManager().getPackageInfo(a[1], 0).versionName; }
                         catch (Exception e) { continue; }
@@ -194,6 +186,21 @@ public class HomeActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    static org.json.JSONArray releases(String repo) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                new java.net.URL("https://api.github.com/repos/" + repo + "/releases?per_page=20").openConnection();
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        c.setRequestProperty("User-Agent", "horizon-launcher");
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        java.io.InputStream in = c.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
+        in.close();
+        return new org.json.JSONArray(bo.toString("UTF-8"));
     }
 
     static boolean newer(String a, String b) {

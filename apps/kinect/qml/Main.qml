@@ -100,7 +100,7 @@ ApplicationWindow {
                             spacing: 4
                             Text { text: "Codice da inserire sul tablet"; color: Theme.sub; font.pixelSize: 13 }
                             Text {
-                                text: backend.code.substring(0, 3) + " " + backend.code.substring(3)
+                                text: backend.code.substring(0, 4) + " " + backend.code.substring(4)
                                 color: Theme.accent; font.pixelSize: 52; font.bold: true; font.letterSpacing: 4
                             }
                         }
