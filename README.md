@@ -8,6 +8,10 @@ Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver 
 > delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
 > verificare su hardware reale).
 
+Altre repo del progetto: [Horizon-OS-Tablet](https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet)
+(Lenovo TB-X606X, submodule `tablet/`) e [Horizon-Kinect](https://github.com/HorizonDEV-sbx/Horizon-Kinect)
+(telefono o tablet come secondo schermo del PC).
+
 Sito di presentazione: <https://horizondev-sbx.github.io/Horizon-OS/> (`docs/index.html`, GitHub Pages).
 Wiki con guida utente, app e sviluppo: <https://horizondev-sbx.github.io/Horizon-OS-Wiki/> (repo [Horizon-OS-Wiki](https://github.com/HorizonDEV-sbx/Horizon-OS-Wiki)).
 
