@@ -1,4 +1,4 @@
-# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store) e profili hardware Neo
+# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store, Kinect, VR Station) e profili hardware Neo
 chroot_mount
 
 apt_install python3 python3-gi \
@@ -11,13 +11,13 @@ AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore updater kinect; do
+for app in specsheet neo-diagnostics appstore updater kinect vrstation; do
   mkdir -p "$H/apps/$app"
-  rsync -a --exclude system --exclude '__pycache__' "$AP/$app/" "$H/apps/$app/"
+  rsync -a --exclude system --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
 install -m644 "$AP/common/python/horizon_common.py" "$H/python/"
-chmod 755 "$H"/apps/*/main.py "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/updater/engine.py"
+chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/updater/engine.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
 
 # Comandi
@@ -38,6 +38,7 @@ wrapper horizon-neo-diagnostics-gui  /usr/lib/horizon/apps/neo-diagnostics/main.
 wrapper horizon-appstore             /usr/lib/horizon/apps/appstore/main.py
 wrapper horizon-update-gui           /usr/lib/horizon/apps/updater/main.py
 wrapper horizon-kinect               /usr/lib/horizon/apps/kinect/main.py
+wrapper horizon-vr-station           /usr/lib/horizon/apps/vrstation/main.py
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
 ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 

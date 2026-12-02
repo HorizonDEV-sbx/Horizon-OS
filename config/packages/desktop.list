@@ -63,3 +63,6 @@ kwin-style-aurorae
 
 # Horizon Kinect: schermo virtuale di Plasma trasmesso via VNC (krfb-virtualmonitor)
 krfb
+# Horizon VR Station: adb per installare l'app ALVR sul Meta Quest (e regole udev per i visori)
+adb
+android-sdk-platform-tools-common

@@ -4,13 +4,15 @@ Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Racc
 niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema viola `#cc4df0`.
 Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver generici, Firefox, tema blu `#68b2f7`.
 
-> Stato: **versione 0.2.7** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
+> Stato: **versione 0.2.8** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
 > delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
 > verificare su hardware reale).
 
 Altre repo del progetto: [Horizon-OS-Tablet](https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet)
 (Lenovo TB-X606X, submodule `tablet/`) e [Horizon-Kinect](https://github.com/HorizonDEV-sbx/Horizon-Kinect)
 (telefono o tablet come secondo schermo del PC).
+
+**Horizon VR Station** (dalla 0.2.8): la VR con un Meta Quest, giochi VR di Steam e desktop del PC nel visore — guida in [docs/VR.md](docs/VR.md).
 
 Sito di presentazione: <https://horizondev-sbx.github.io/Horizon-OS/> (`docs/index.html`, GitHub Pages).
 Wiki con guida utente, app e sviluppo: <https://horizondev-sbx.github.io/Horizon-OS-Wiki/> (repo [Horizon-OS-Wiki](https://github.com/HorizonDEV-sbx/Horizon-OS-Wiki)).
