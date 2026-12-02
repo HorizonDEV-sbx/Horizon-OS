@@ -1,0 +1,14 @@
+{
+  "games": [
+    {"id": "1", "name": "Avventura tra le stelle"}, {"id": "2", "name": "Ritmo Neon"},
+    {"id": "3", "name": "Laboratorio di fisica"}, {"id": "4", "name": "Corse sulle nuvole"},
+    {"id": "5", "name": "Museo virtuale"}, {"id": "6", "name": "Pittura 3D"},
+    {"id": "7", "name": "Scalata in montagna"}
+  ],
+  "apps": [
+    {"name": "Specsheet", "exec": "horizon-specsheet"}, {"name": "App Store", "exec": "horizon-appstore"},
+    {"name": "Horizon Kinect", "exec": "horizon-kinect"}, {"name": "Aggiornamenti", "exec": "horizon-update-gui"},
+    {"name": "File", "exec": "dolphin"}
+  ],
+  "desktop": "true"
+}
