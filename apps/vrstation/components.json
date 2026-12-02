@@ -1,0 +1,32 @@
+{
+  "_info": "Componenti di Horizon VR Station scaricati alla prima configurazione in ~/.local/share/horizon-vr/components. Versioni fisse, controllate con lo SHA-256 (campo digest delle release GitHub). Aggiornare versione, url e sha256 insieme.",
+  "godot": {
+    "name": "Motore della Home VR (Godot 4, MIT)",
+    "version": "4.7.2",
+    "url": "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip",
+    "sha256": "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4",
+    "size": 77860424
+  },
+  "alvr": {
+    "name": "Streaming PC → Quest (ALVR, MIT)",
+    "version": "20.14.1",
+    "url": "https://github.com/alvr-org/ALVR/releases/download/v20.14.1/alvr_streamer_linux.tar.gz",
+    "sha256": "be82b4a7a3cb3607dd5c307cf2b0a1b524d1ecbba586d657a458117a8a63bc09",
+    "size": 58079521
+  },
+  "alvr_client": {
+    "name": "App ALVR per il Quest",
+    "version": "20.14.1",
+    "url": "https://github.com/alvr-org/ALVR/releases/download/v20.14.1/alvr_client_android.apk",
+    "sha256": "be68feeb02665e3d69f1cdbcabf38ea4d15c42868a7ec6b5e698dbefee4e4e36",
+    "size": 20936003,
+    "package": "alvr.client.stable"
+  },
+  "wayvr": {
+    "name": "Desktop del PC nel visore (WayVR, GPL-3.0)",
+    "version": "26.8.0",
+    "url": "https://github.com/wayvr-org/wayvr/releases/download/v26.8.0/WayVR-v26.8.0-x86_64.AppImage",
+    "sha256": "4b40719a860138cde4b97a5acbe5d5c300e9c7a186ab6bed423be8768e0c0794",
+    "size": 25156088
+  }
+}

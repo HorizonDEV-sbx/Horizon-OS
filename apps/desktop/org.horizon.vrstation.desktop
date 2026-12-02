@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Horizon VR Station
+GenericName=Realtà virtuale con Meta Quest
+Comment=Gioca in VR con il Quest e usa il desktop del PC nel visore
+Exec=horizon-vr-station
+Icon=horizon-vr-station
+Categories=Game;
+Keywords=vr;quest;oculus;meta;steamvr;alvr;visore;realtà virtuale;
