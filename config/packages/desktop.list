@@ -66,3 +66,18 @@ krfb
 # Horizon VR Station: adb per installare l'app ALVR sul Meta Quest (e regole udev per i visori)
 adb
 android-sdk-platform-tools-common
+
+# Portatili (pacchetti "consigliati" che la build non installa da sola, --no-install-recommends):
+# batteria, risparmio energetico e profili, Wi-Fi con password, audio dei portatili Intel/AMD,
+# cuffie Bluetooth, rotazione dei 2 in 1, temperatura dei processori Intel, scheda video dedicata
+upower
+power-profiles-daemon
+wpasupplicant
+iw
+firmware-sof-signed
+alsa-ucm-conf
+alsa-topology-conf
+libspa-0.2-bluetooth
+iio-sensor-proxy
+thermald
+switcheroo-control
