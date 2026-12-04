@@ -28,6 +28,7 @@ class Backend(QObject):
     finished = Signal(bool, str)
     message = Signal(str)
     onlineChanged = Signal()
+    autoChanged = Signal()
 
     def __init__(self, extra=None):
         super().__init__()
@@ -38,6 +39,8 @@ class Backend(QObject):
         home, _user = engine.user_home()
         self._folder = os.path.join(home, "Aggiornamenti")
         os.makedirs(self._folder, exist_ok=True)
+        self._auto = engine.auto_status()
+        self._autoBusy = False
         self.rescan()
 
     # --- proprietà ---
@@ -72,6 +75,53 @@ class Backend(QObject):
     @Property(int, notify=onlineChanged)
     def onlinePct(self):
         return self._netPct
+
+    # --- aggiornamenti automatici ---
+    @Property(bool, notify=autoChanged)
+    def autoEnabled(self):
+        return self._auto["config"]["enabled"]
+
+    @Property(bool, notify=autoChanged)
+    def autoApps(self):
+        return self._auto["config"]["apps"]
+
+    @Property(bool, notify=autoChanged)
+    def autoBusy(self):
+        return self._autoBusy
+
+    @Property(str, notify=autoChanged)
+    def autoLast(self):
+        """Ultimo aggiornamento automatico, in parole."""
+        last = self._auto.get("last") or {}
+        if not last.get("date"):
+            return "Non è ancora partito: controlla una volta al giorno, solo con il PC collegato alla corrente."
+        d = last["date"].replace("T", " alle ")[:-3]
+        if not last.get("ok"):
+            return f"Ultimo controllo il {d}: non riuscito ({last.get('error', 'errore')})."
+        parts = []
+        if last.get("installed"):
+            parts.append(f"installato Horizon OS {last['installed']}")
+        if last.get("apps"):
+            parts.append(f"{last['apps']} app aggiornate")
+        return f"Ultimo controllo il {d}: " + (", ".join(parts) if parts else "era già tutto aggiornato") + "."
+
+    @Slot(bool, bool)
+    def setAuto(self, enabled, apps):
+        if self._autoBusy:
+            return
+        self._autoBusy = True
+        self.autoChanged.emit()
+        p = QProcess(self)
+
+        def done(code, _status):
+            self._autoBusy = False
+            self._auto = engine.auto_status()
+            self.autoChanged.emit()
+            if code != 0:
+                self.message.emit("Impostazione non cambiata" + (": autorizzazione annullata" if code in (126, 127) else ""))
+        p.finished.connect(done)
+        p.start("pkexec", [ENGINE, "auto-config", f"enabled={'true' if enabled else 'false'}",
+                           f"apps={'true' if apps else 'false'}"])
 
     # --- aggiornamenti via Internet (release GitHub) ---
     @Slot(bool)

@@ -6,6 +6,9 @@
   horizon-update info FILE.iso [--json]       legge e verifica una ISO senza installarla
   sudo horizon-update apply FILE.iso          installa (stampa PROGRESS/DONE/ERROR per l'app)
   horizon-update notify                       notifica sul desktop se c'è un aggiornamento nuovo
+  sudo horizon-update auto                    aggiornamenti automatici (servizio di sistema, una volta al giorno)
+  sudo horizon-update auto-config CHIAVE=VALORE  enabled=true|false, apps=true|false
+  horizon-update auto-status [--json]         impostazioni e ultimo aggiornamento automatico
 
 Formato della ISO (generata da build/stages/97-update-iso.sh):
   /horizon-update.json   versione, versione minima di partenza, note, pacchetti da installare/rimuovere
@@ -579,16 +582,17 @@ def check_online():
     return out
 
 
-def fetch():
-    """Scarica in ~/Aggiornamenti la versione più recente pubblicata, se è più nuova di quella installata.
-    Restituisce il percorso della ISO (anche se c'era già) oppure None."""
+def fetch(dest=None):
+    """Scarica in ~/Aggiornamenti (o in dest) la versione più recente pubblicata, se è più nuova di quella
+    installata. Restituisce il percorso della ISO (anche se c'era già) oppure None."""
     cur = current_version()
     newer = [i for i in check_online() if vtuple(i["version"]) > vtuple(cur)]
     if not newer:
         return None
     best = newer[0]
-    home, _ = user_home()
-    dest = os.path.join(home, "Aggiornamenti")
+    if dest is None:
+        home, _ = user_home()
+        dest = os.path.join(home, "Aggiornamenti")
     os.makedirs(dest, exist_ok=True)
     target = os.path.join(dest, best["name"])
     if os.path.isfile(target) and os.path.getsize(target) == best["size"] and describe(target, deep=False):
@@ -618,6 +622,145 @@ def fetch():
     return target
 
 
+# ------------------------------------------------------------------ aggiornamenti automatici (root)
+# horizon-update-auto.timer (sistema) lo avvia una volta al giorno, solo con il PC collegato alla
+# corrente: scarica e installa le nuove versioni di Horizon OS (sempre verificate con la firma) e,
+# se apps=true, aggiorna anche i programmi (APT) e le app Flatpak. Poi avvisa gli utenti collegati.
+AUTO_CONF = "/etc/horizon/update-auto.conf"
+AUTO_STATE = f"{STATE}/auto-update.json"
+AUTO_DIR = f"{STATE}/updates"
+
+
+def auto_config():
+    cfg = {"enabled": True, "apps": True}
+    try:
+        for line in open(AUTO_CONF, encoding="utf-8"):
+            k, sep, v = line.partition("=")
+            if sep and k.strip() in cfg:
+                cfg[k.strip()] = v.strip().lower() not in ("false", "no", "0", "off")
+    except OSError:
+        pass
+    return cfg
+
+
+def set_auto_config(pairs):
+    cfg = auto_config()
+    for p in pairs:
+        k, sep, v = p.partition("=")
+        if not sep or k not in cfg:
+            raise Fail(f"impostazione sconosciuta: {p}")
+        cfg[k] = v.lower() in ("true", "yes", "1", "on")
+    os.makedirs(os.path.dirname(AUTO_CONF), exist_ok=True)
+    with open(AUTO_CONF, "w", encoding="utf-8") as f:
+        f.write("# Horizon OS: aggiornamenti automatici (si cambia dall'app Aggiornamenti)\n")
+        for k, v in cfg.items():
+            f.write(f"{k}={'true' if v else 'false'}\n")
+    return cfg
+
+
+def auto_status():
+    st = {}
+    try:
+        st = json.load(open(AUTO_STATE, encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    return {"config": auto_config(), "last": st}
+
+
+def desktop_users():
+    """Utenti con una sessione grafica aperta: (nome, uid)."""
+    out = []
+    for d in glob.glob("/run/user/[0-9]*"):
+        uid = int(os.path.basename(d))
+        if uid >= 1000 and os.path.exists(os.path.join(d, "bus")):
+            try:
+                out.append((pwd.getpwuid(uid).pw_name, uid))
+            except KeyError:
+                pass
+    return out
+
+
+def tell_users(title, body):
+    for name, uid in desktop_users():
+        subprocess.run(["runuser", "-u", name, "--", "env", f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus",
+                        f"XDG_RUNTIME_DIR=/run/user/{uid}", sys.executable, os.path.abspath(__file__),
+                        "message", title, body], capture_output=True, timeout=60)
+
+
+def message(title, body):
+    """Notifica semplice sul desktop (eseguita come utente)."""
+    try:
+        import gi
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio, GLib
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                      "org.freedesktop.Notifications", "Notify",
+                      GLib.Variant("(susssasa{sv}i)", ("Aggiornamenti", 0, "horizon-update", title, body, [],
+                                   {"desktop-entry": GLib.Variant("s", "org.horizon.update")}, -1)),
+                      GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, -1, None)
+    except Exception:  # noqa: BLE001 — senza sessione grafica non c'è nessuno da avvisare
+        return 1
+    return 0
+
+
+def _apps_update():
+    """APT (solo se non rimuove nulla) e Flatpak. Restituisce quanti pacchetti/app sono stati aggiornati."""
+    n = 0
+    if shutil.which("fuser") and subprocess.run(["fuser", "/var/lib/dpkg/lock-frontend"],
+                                                capture_output=True).returncode == 0:
+        raise Fail("un altro programma sta installando software")
+    sh(["apt-get", "-q", "update"], check=False)
+    opts = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+    r, upgr = simulate(["full-upgrade"], opts)
+    if r:
+        say(f"APT: aggiornamento saltato, rimuoverebbe {', '.join(r[:5])}")
+    elif upgr:
+        sh(["apt-get", "-y", "-q"] + opts + ["full-upgrade"])
+        n += upgr
+    if shutil.which("flatpak"):
+        before = sh(["flatpak", "remote-ls", "--updates", "--system", "--columns=application"], check=False).stdout.split()
+        if before:
+            sh(["flatpak", "update", "--system", "-y", "--noninteractive"], check=False)
+            n += len(before)
+    return n
+
+
+def auto():
+    if os.geteuid() != 0:
+        raise Fail("servono i privilegi di amministratore")
+    cfg = auto_config()
+    if not cfg["enabled"]:
+        return 0
+    os.makedirs(STATE, exist_ok=True)
+    st = {"date": datetime.datetime.now().isoformat(timespec="seconds"), "from": current_version()}
+    try:
+        try:
+            fetch(AUTO_DIR)
+        except (Fail, OSError) as e:                 # niente rete: si riprova domani
+            st["online_error"] = str(e)
+        avail = [i for i in scan(deep=True) if i["state"] == "available" and i.get("verified")]
+        if avail:
+            best = avail[0]
+            apply(best["path"])
+            st["installed"] = best["version"]
+            tell_users(f"Horizon OS aggiornato alla {best['version']}",
+                       "L'aggiornamento è installato: riavvia il PC quando vuoi per completarlo.")
+            for old in glob.glob(os.path.join(AUTO_DIR, "*.iso")):   # la ISO non serve più
+                os.remove(old)
+        if cfg["apps"]:
+            st["apps"] = _apps_update()
+            if st["apps"] and not avail:
+                tell_users("App aggiornate", f"{st['apps']} programmi e app sono stati aggiornati in automatico.")
+        st["ok"] = True
+    except Fail as e:
+        st.update(ok=False, error=str(e))
+        say("ERROR", e)
+    with open(AUTO_STATE, "w", encoding="utf-8") as f:
+        json.dump(st, f, ensure_ascii=False)
+    return 0 if st.get("ok") else 1
+
+
 # ------------------------------------------------------------------ CLI
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="horizon-update", description="Aggiornamenti di Horizon OS da ISO")
@@ -632,6 +775,10 @@ def main(argv=None):
     p = sub.add_parser("fetch"); p.add_argument("--if-enabled", action="store_true")
     p = sub.add_parser("online"); p.add_argument("--json", action="store_true")
     sub.add_parser("dirs")
+    sub.add_parser("auto")
+    p = sub.add_parser("auto-config"); p.add_argument("pairs", nargs="+")
+    p = sub.add_parser("auto-status"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("message"); p.add_argument("title"); p.add_argument("body")
     a = ap.parse_args(argv)
 
     if a.cmd == "status":
@@ -665,8 +812,8 @@ def main(argv=None):
             for i in items:
                 print(f"{i['version']:10} {i['release']:10} {i['name']}")
     elif a.cmd == "fetch":
-        if a.if_enabled and not online_config()["enabled"]:
-            return 0
+        if a.if_enabled and (not online_config()["enabled"] or auto_config()["enabled"]):
+            return 0       # con gli aggiornamenti automatici scarica e installa il servizio di sistema
         try:
             path = fetch()
         except Fail as e:
@@ -678,6 +825,32 @@ def main(argv=None):
         print(f"DONE {path}" if path else "DONE")
     elif a.cmd == "notify":
         return notify()
+    elif a.cmd == "message":
+        return message(a.title, a.body)
+    elif a.cmd == "auto-status":
+        st = auto_status()
+        print(json.dumps(st, ensure_ascii=False, indent=None if a.json else 1))
+    elif a.cmd == "auto-config":
+        if os.geteuid() != 0:
+            print("ERROR servono i privilegi di amministratore")
+            return 1
+        try:
+            print(json.dumps(set_auto_config(a.pairs)))
+        except Fail as e:
+            print(f"ERROR {e}")
+            return 1
+        print("DONE")
+    elif a.cmd == "auto":
+        if not os.environ.get("HZ_INHIBITED") and shutil.which("systemd-inhibit"):
+            os.environ["HZ_INHIBITED"] = "1"
+            os.execvp("systemd-inhibit", ["systemd-inhibit", "--what=shutdown:sleep",
+                                          "--who=Horizon OS", "--why=Aggiornamento automatico in corso",
+                                          sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
+        try:
+            return auto()
+        except Fail as e:
+            print(f"ERROR {e}")
+            return 1
     elif a.cmd == "apply":
         if not os.environ.get("HZ_INHIBITED") and shutil.which("systemd-inhibit") and os.geteuid() == 0:
             os.environ["HZ_INHIBITED"] = "1"   # niente sospensione o spegnimento durante l'aggiornamento

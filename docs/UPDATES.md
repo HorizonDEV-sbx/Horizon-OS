@@ -17,6 +17,16 @@ Da riga di comando: `horizon-update scan`, `horizon-update info FILE.iso`,
 `sudo horizon-update apply FILE.iso`, `horizon-update status` (versione e cronologia).
 Registro: `/var/log/horizon/update.log`; cronologia: `/var/lib/horizon/update-history.jsonl`.
 
+### Aggiornamenti automatici (dalla 0.3.0)
+
+In **Aggiornamenti → Aggiornamenti automatici** si attivano due interruttori: le nuove versioni di Horizon OS
+e, a parte, gli aggiornamenti di app e Flatpak. Il timer di sistema `horizon-update-auto.timer` (15 minuti
+dopo l'avvio, poi ogni giorno, solo con il PC alla corrente) esegue `horizon-update auto`: scarica in
+`/var/lib/horizon/updates`, verifica la firma, installa la ISO più recente e avvisa gli utenti che serve
+riavviare. Gli aggiornamenti APT si installano da soli solo se non tolgono pacchetti; altrimenti si lasciano
+a mano. Configurazione: `/etc/horizon/update-auto.conf` (`sudo horizon-update auto-config enabled=1 apps=1`),
+stato: `horizon-update auto-status --json`.
+
 ### Da Horizon OS 0.1.0
 
 La 0.1.0 non ha ancora l'app né la chiave pubblica. Usa lo strumento contenuto nella ISO (solo con ISO

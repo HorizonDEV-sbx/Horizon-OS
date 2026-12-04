@@ -1,0 +1,13 @@
+[Unit]
+Description=Horizon OS: aggiornamenti automatici (sistema, programmi e app)
+Wants=network-online.target
+After=network-online.target
+# Mai a batteria: un aggiornamento interrotto a metà è peggio di uno rimandato
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/horizon-update auto
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h

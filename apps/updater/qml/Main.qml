@@ -177,6 +177,50 @@ ApplicationWindow {
                     }
                 }
 
+                // Aggiornamenti automatici
+                HCard {
+                    Layout.fillWidth: true
+                    implicitHeight: autoCol.implicitHeight + 32
+                    ColumnLayout {
+                        id: autoCol
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 16
+                        spacing: 10
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 16
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: "Aggiornamenti automatici"; color: Theme.text; font.pixelSize: 16; font.bold: true }
+                                Text {
+                                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 14
+                                    text: "Una volta al giorno, con il PC collegato alla corrente, Horizon OS scarica e installa da solo le nuove versioni "
+                                        + "(sempre verificate con la firma). Ti avvisa quando serve riavviare."
+                                }
+                            }
+                            Switch {
+                                checked: backend.autoEnabled; enabled: !backend.autoBusy
+                                onToggled: backend.setAuto(checked, backend.autoApps)
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 16
+                            opacity: backend.autoEnabled ? 1 : 0.45
+                            Text {
+                                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 14
+                                text: "Aggiorna anche i programmi (APT) e le app Flatpak"
+                            }
+                            Switch {
+                                checked: backend.autoApps; enabled: backend.autoEnabled && !backend.autoBusy
+                                onToggled: backend.setAuto(backend.autoEnabled, checked)
+                            }
+                        }
+                        Text {
+                            visible: backend.autoEnabled
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 12
+                            text: backend.autoLast
+                        }
+                    }
+                }
+
                 // Dove mettere le ISO
                 HCard {
                     order: 1

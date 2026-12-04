@@ -1,0 +1,11 @@
+[Unit]
+Description=Horizon OS: aggiornamenti automatici una volta al giorno
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1d
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
