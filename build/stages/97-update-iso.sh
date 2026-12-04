@@ -50,6 +50,30 @@ while read -r p v _kind; do
     || missing+="$p=$v "
 done < "$WORK/update-pkgs.txt"
 mv "$CHROOT"/tmp/upd/*.deb "$U/repo/" 2>/dev/null || true
+
+# Librerie a 32 bit (i386): Steam le installa sui PC (libc6:i386, libsmartcols1:i386, mesa…). Un pacchetto
+# "Multi-Arch: same" deve avere la stessa versione per amd64 e i386: senza la versione i386 nella ISO, APT
+# tiene ferma la libreria e rimuove altro (0.2.8 -> 0.3.0: "rimuoverebbe util-linux-extra").
+# Per ogni libreria cambiata mettiamo anche la versione i386, se esiste: chi non ha i386 non la usa.
+I386=""
+while read -r p v _kind; do
+  deb=$(ls "$U/repo/${p}_${v/:/%3a}_"*.deb 2>/dev/null | head -1 || true)
+  [[ -n $deb && $(dpkg-deb -f "$deb" Multi-Arch) == same && $(dpkg-deb -f "$deb" Architecture) == amd64 ]] && I386+="$p=$v "
+done < "$WORK/update-pkgs.txt"
+if [[ -n $I386 ]]; then
+  ARCHS=(-o APT::Architectures::=amd64 -o APT::Architectures::=i386)
+  in_chroot apt-get -q "${ARCHS[@]}" update >/dev/null
+  mkdir -p "$CHROOT/tmp/upd386"
+  miss386=""
+  for pv in $I386; do
+    chroot "$CHROOT" sh -c "cd /tmp/upd386 && apt-get -q ${ARCHS[*]} download '${pv%%=*}:i386=${pv#*=}'" >/dev/null 2>&1 \
+      || miss386+="${pv%%=*} "
+  done
+  n386=$(ls "$CHROOT"/tmp/upd386/*.deb 2>/dev/null | wc -l)
+  mv "$CHROOT"/tmp/upd386/*.deb "$U/repo/" 2>/dev/null || true
+  rm -rf "$CHROOT/tmp/upd386"
+  log "librerie i386: $n386 incluse${miss386:+, senza versione i386: $miss386}"
+fi
 rm -rf "$CHROOT/tmp/upd" "$CHROOT"/var/lib/apt/lists/*
 chroot_umount
 [[ -z $missing ]] || die "pacchetti non scaricabili: $missing"
