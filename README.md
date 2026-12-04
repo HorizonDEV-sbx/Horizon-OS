@@ -122,8 +122,29 @@ docs/                 piano, immagine di riferimento dell'interfaccia
 Il supporto live avvia **solo** l'installer (nessuna modalità "Prova"): l'autologin di casper apre
 una sessione con KWin e Calamares a schermo intero.
 
-Passaggi: Benvenuto → Posizione → Tastiera → Partizioni → Utente (profilo admin, gruppo `sudo`) →
+Passaggi: Benvenuto → Disco → Posizione → Tastiera → Partizioni → Utente (profilo admin, gruppo `sudo`) →
 Tipo di installazione → Driver grafici → Riepilogo → Installazione (slideshow + barra di avanzamento).
+
+### Installa e conserva tutto
+
+Nella pagina **Disco** l'installer mostra, accanto a "Cancella e installa", una scheda **Installa e
+conserva tutto** per ogni sistema che trova sul PC (`installer/bin/detect-systems`, prima di aprire Calamares):
+
+- **Linux** (Horizon OS, Ubuntu e altri; ext4, xfs, btrfs anche con i sottovolumi `@`/`@home`, LVM):
+  Horizon OS prende il posto del sistema **senza formattare**. Restano la Home di ogni utente (file e
+  impostazioni), gli utenti con le stesse password e gli stessi permessi di amministratore, le app
+  Flatpak, le reti Wi-Fi e il nome del PC; il resto del vecchio sistema viene tolto e le app di sistema si
+  installano in base al tipo scelto dopo. Le pagine Partizioni e Utente non ci sono. Servono 14 GB sulla
+  partizione (spazio libero più quello del vecchio sistema); i sistemi cifrati (LUKS) compaiono ma non si possono scegliere.
+- **Windows**: Horizon OS si installa *accanto* (Windows non viene toccato, si sceglie all'accensione);
+  si apre la pagina delle partizioni con "Installa accanto" già scelto per decidere lo spazio. Servono
+  40 GB liberi; con BitLocker attivo la scheda non si può scegliere e spiega di disattivarlo prima.
+
+Come funziona: la pagina Disco (`branding/horizon/disk.qml`) scrive `/run/horizon-installer/next.json` e
+`run-installer` riapre Calamares con `/etc/calamares/keep` (o `/etc/calamares/windows`). Nella modalità
+"conserva" il job `horizonkeep` (`installer/calamares/modules/horizonkeep/`) monta il vecchio sistema,
+salva utenti e impostazioni, toglie i vecchi file di sistema lasciando la Home, e dopo la copia del nuovo
+sistema ricrea gli utenti e rimette Wi-Fi, nome del PC e Flatpak.
 
 | Tipo | Contenuto |
 |---|---|
@@ -149,7 +170,11 @@ del sistema diventa "Horizon Workstation" (`VARIANT_ID=workstation` in os-releas
 
 ```bash
 python3 tests/install-test.py typical      # anche: essential, max  (--fw sb per Secure Boot)
+HZ_ISO=horizon-os-0.3.0-amd64.iso HZ_ISO2=horizon-os-0.3.0.1-amd64.iso python3 tests/install-test.py keep
 ```
+
+`keep` installa la versione vecchia, ci mette file, una rete Wi-Fi e un nome del PC, poi reinstalla con
+"Installa e conserva tutto" e controlla che utente, password, file e impostazioni siano rimasti.
 
 Avvia la ISO in QEMU con un disco vuoto, compila l'installer con clic e tasti reali (credenziali di
 test in `tests/fixtures/autotest.env`), aspetta la fine, avvia il sistema installato e verifica
