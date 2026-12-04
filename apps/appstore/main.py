@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""App Store di Horizon OS — catalogo curato + ricerca su Flathub e APT. Avvio: horizon-appstore"""
+"""App Store di Horizon OS — catalogo curato + ricerca su Flathub, APT e nei gestori aggiuntivi
+(pacman di Arch Linux e dnf di Fedora, con Distrobox). Apre anche i file .deb.
+
+Avvio: horizon-appstore [FILE.deb]"""
 import json
 import os
 import re
@@ -20,6 +23,8 @@ from PySide6.QtQuick import QQuickImageProvider  # noqa: E402
 from horizon_common import run, setup_qml_engine  # noqa: E402
 
 HELPER = os.path.join(HERE, "helper.py")
+CONTAINERS = os.path.join(HERE, "containers.py")
+PY = sys.executable or "/usr/bin/python3"
 FLATPAK_ICON_DIRS = [
     "/var/lib/flatpak/exports/share/icons/hicolor/128x128/apps",
     "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128",
@@ -51,6 +56,37 @@ class IconProvider(QQuickImageProvider):
         return icon.pixmap(QSize(side, side))
 
 
+def deb_info(path):
+    """Dati di un file .deb per la pagina di installazione (ok=False se non è valido)."""
+    info = {"path": path, "ok": False}
+    if os.path.isfile(path) and path.endswith(".deb"):
+        fields = ["Package", "Version", "Architecture", "Maintainer", "Installed-Size", "Description",
+                  "Homepage", "Depends"]
+        out = run(["dpkg-deb", "-f", path] + fields, timeout=30)
+        cur = {}
+        key = None
+        for line in out.splitlines():
+            k, sep, v = line.partition(": ")
+            if sep and not line.startswith(" "):
+                key = k; cur[k] = v
+            elif key:
+                cur[key] += "\n" + line.strip(" .")
+        if cur.get("Package"):
+            desc = cur.get("Description", "")
+            summary, _, long = desc.partition("\n")
+            st, _, ver = run(["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", cur["Package"]]).partition(" ")
+            installed = ver.strip() if st == "installed" else ""
+            arch = cur.get("Architecture", "")
+            info.update(ok=True, pkg=cur["Package"], name=cur["Package"], version=cur.get("Version", ""),
+                        arch=arch, archOk=arch in ("amd64", "all", "i386"),
+                        maintainer=cur.get("Maintainer", ""), summary=summary,
+                        description=long.strip() or summary, homepage=cur.get("Homepage", ""),
+                        size=int(cur.get("Installed-Size", "0") or 0) * 1024,
+                        file=os.path.basename(path), fileSize=os.path.getsize(path),
+                        installed=installed)
+    return info
+
+
 def bg(fn):
     threading.Thread(target=fn, daemon=True).start()
 
@@ -62,9 +98,14 @@ class Store(QObject):
     updatesChanged = Signal()
     progress = Signal(str, int, str)
     finished = Signal(str, bool, str)
+    managersChanged = Signal()
+    debLoaded = Signal(str)
 
-    def __init__(self):
+    def __init__(self, deb=""):
         super().__init__()
+        self._deb = os.path.abspath(deb) if deb else ""
+        self._managers = {"tools": False, "managers": []}
+        self.refreshManagers()
         with open(os.path.join(HERE, "catalog.json"), encoding="utf-8") as f:
             self._catalog = json.load(f)
         self._installed = {}
@@ -87,6 +128,14 @@ class Store(QObject):
     @Property(str, notify=updatesChanged)
     def updates(self):
         return json.dumps(self._updates)
+
+    @Property(str, constant=True)
+    def startDeb(self):
+        return self._deb
+
+    @Property(str, notify=managersChanged)
+    def managers(self):
+        return json.dumps(self._managers, ensure_ascii=False)
 
     @Property(str, notify=statusChanged)
     def busyJobs(self):
@@ -149,6 +198,20 @@ class Store(QObject):
                     seen.add(pkg)
                     res.append({"id": pkg, "source": "apt", "pkg": pkg, "icon": pkg, "name": pkg, "category": "",
                                 "summary": desc, "description": desc, "color": "#1f1a2a"})
+            for m in self._managers.get("managers", []):
+                if not m["active"]:
+                    continue
+                try:
+                    found = json.loads(run([PY, CONTAINERS, "search", m["id"], q], timeout=320) or "[]")
+                except ValueError:
+                    found = []
+                for f in found[:12]:
+                    ident = f"{m['id']}:{f['pkg']}"
+                    self._installed[ident] = f["installed"]
+                    res.append({"id": ident, "source": m["id"], "pkg": f["pkg"], "icon": f["pkg"], "name": f["pkg"],
+                                "category": "", "summary": f["summary"], "version": f.get("version", ""),
+                                "description": f["summary"], "color": m["color"],
+                                "origin": f"{m['name']} ({m['pm']})"})
             for r in res:
                 if r["id"] not in self._installed and r["source"] == "apt":
                     st = run(["dpkg-query", "-W", "-f=${db:Status-Status}", r["pkg"]])
@@ -158,7 +221,12 @@ class Store(QObject):
         bg(work)
 
     # ---- installazione / rimozione ----
-    def _helper(self, key, args):
+    def _helper(self, key, args, then=None):
+        self._job(key, "pkexec", [HELPER] + args, then)
+
+    def _job(self, key, program, args, then=None):
+        """Processo con righe PROGRESS/DONE/ERROR. Alla fine chiama then(ok, msg): se restituisce True
+        è partito un passo successivo con la stessa chiave e il risultato arriverà da quello."""
         if key in self._jobs:
             return
         p = QProcess(self)
@@ -178,6 +246,8 @@ class Store(QObject):
             ok = code == 0 and buf["last"] == "DONE"
             msg = "" if ok else ("Autorizzazione annullata" if code in (126, 127)
                                  else buf["last"].removeprefix("ERROR ") or f"errore {code}")
+            if then is not None and then(ok, msg):
+                return                      # è partito il passo successivo
             self.finished.emit(key, ok, msg)
             self.refreshStatus()
             self.refreshUpdates()
@@ -187,15 +257,67 @@ class Store(QObject):
         p.finished.connect(on_done)
         self._jobs[key] = p
         self.statusChanged.emit()
-        p.start("pkexec", [HELPER] + args)
+        p.start(program, args)
 
     @Slot(str, str, str)
     def install(self, ident, source, pkg):
-        self._helper(ident, ["install", source, pkg if source == "apt" else ident])
+        if source in ("apt", "flatpak"):
+            self._helper(ident, ["install", source, pkg if source == "apt" else ident])
+        else:
+            self._job(ident, PY, [CONTAINERS, "install", source, pkg])
 
     @Slot(str, str, str)
     def remove(self, ident, source, pkg):
-        self._helper(ident, ["remove", source, pkg if source == "apt" else ident])
+        if source in ("apt", "flatpak"):
+            self._helper(ident, ["remove", source, pkg if source == "apt" else ident])
+        else:
+            self._job(ident, PY, [CONTAINERS, "uninstall", source, pkg])
+
+    # ---- file .deb ----
+    @Slot(str)
+    def loadDeb(self, path):
+        path = path.removeprefix("file://")
+
+        def work():
+            info = deb_info(path)
+            self.debLoaded.emit(json.dumps(info, ensure_ascii=False))
+        bg(work)
+
+    @Slot(str)
+    def installDeb(self, path):
+        self._helper("__deb__", ["install-deb", path.removeprefix("file://")])
+
+    # ---- gestori di pacchetti aggiuntivi ----
+    @Slot()
+    def refreshManagers(self):
+        def work():
+            try:
+                self._managers = json.loads(run([PY, CONTAINERS, "list"], timeout=60) or "{}")
+            except ValueError:
+                pass
+            self._managers.setdefault("managers", [])
+            self.managersChanged.emit()
+        bg(work)
+
+    @Slot(str)
+    def addManager(self, ident):
+        key = "__mgr__" + ident
+
+        def create(ok=True, msg=""):
+            if not ok:
+                return False
+            self._jobs.pop(key, None)
+            self._job(key, PY, [CONTAINERS, "add", ident], lambda ok2, m2: self.refreshManagers())
+            return True
+
+        if self._managers.get("tools"):
+            create()
+        else:   # prima volta: Distrobox e Podman (serve la password)
+            self._helper(key, ["containers"], create)
+
+    @Slot(str)
+    def removeManager(self, ident):
+        self._job("__mgr__" + ident, PY, [CONTAINERS, "remove", ident], lambda ok, m: self.refreshManagers())
 
     @Slot()
     def updateAll(self):
@@ -203,6 +325,18 @@ class Store(QObject):
 
     @Slot(str, str, str)
     def launch(self, ident, source, pkg):
+        if source not in ("apt", "flatpak"):
+            def work():
+                try:
+                    cmd = json.loads(run([PY, CONTAINERS, "launch-cmd", source, pkg], timeout=60) or "[]")
+                except ValueError:
+                    cmd = []
+                if cmd:
+                    subprocess.Popen(cmd, start_new_session=True)
+                else:
+                    self.finished.emit(ident, False, "Questo pacchetto non ha un'app da aprire")
+            bg(work)
+            return
         if source == "flatpak":
             subprocess.Popen(["flatpak", "run", ident], start_new_session=True)
             return
@@ -229,7 +363,8 @@ def main():
     engine = QQmlApplicationEngine()
     setup_qml_engine(engine)
     engine.addImageProvider("appicon", IconProvider())
-    store = Store()
+    deb = next((a for a in sys.argv[1:] if a.endswith(".deb")), "")
+    store = Store(deb.removeprefix("file://"))
     engine.rootContext().setContextProperty("store", store)
     engine.load(os.path.join(HERE, "qml", "Main.qml"))
     if not engine.rootObjects():
