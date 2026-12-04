@@ -126,7 +126,13 @@ def main():
         ext = os.path.splitext(rel)[1].lower()
         if ext in (".jpg", ".jpeg") and ("wallpapers/Horizon" in rel or "grub/themes/horizon" in rel):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy(wallpaper, dst)
+            if os.path.basename(rel).startswith("screenshot"):   # anteprima del selettore: piccola
+                from PIL import Image
+                im = Image.open(wallpaper).convert("RGB")
+                im.thumbnail((640, 640))
+                im.save(dst, quality=88)
+            else:
+                shutil.copy(wallpaper, dst)
             n_wall += 1
         elif ext == ".png":
             try:

@@ -90,7 +90,9 @@ while i<len(d):
   i+=2+l' "$WALLPAPER")
 ext=${WALLPAPER##*.}
 cp "$WALLPAPER" "$WP/contents/images/${WW}x${WH}.$ext"
-cp "$WALLPAPER" "$WP/contents/screenshot.$ext"
+# Anteprima per il selettore degli sfondi: piccola, si carica subito
+python3 -c 'import sys; from PIL import Image; im=Image.open(sys.argv[1]).convert("RGB"); im.thumbnail((640,640)); im.save(sys.argv[2], quality=88)' \
+  "$WALLPAPER" "$WP/contents/screenshot.jpg"
 log "sfondo ${WW}x${WH}"
 
 # --- Decorazione delle finestre: pulsanti rosso/giallo/verde a sinistra (Aurorae) ---
