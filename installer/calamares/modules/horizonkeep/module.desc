@@ -1,0 +1,6 @@
+# Horizon OS: "Installa e conserva tutto" su un Linux già installato (vedi main.py)
+---
+type:       "job"
+name:       "horizonkeep"
+interface:  "python"
+script:     "main.py"

@@ -11,6 +11,12 @@ else
   apt_install grub-pc || log "grub-pc non installato"
 fi
 
+# Altri sistemi sul PC (es. Windows accanto, "Installa e conserva tutto"): GRUB li mette nel menu di avvio
+if [[ -n $(os-prober 2>/dev/null | grep -v "^$" || true) ]]; then
+  echo 'GRUB_DISABLE_OS_PROBER=false' > "$ROOT/etc/default/grub.d/60-horizon-os-prober.cfg"
+  log "altri sistemi trovati: $(os-prober 2>/dev/null | cut -d: -f2 | sort -u | tr '\n' ' ')- menu di avvio con os-prober"
+fi
+
 log "rimozione installer e sistema live"
 apt_retry -y purge calamares calamares-data casper || log "purge parziale"
 apt_retry -y autoremove --purge || true

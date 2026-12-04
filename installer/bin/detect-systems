@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""Cerca i sistemi già installati sui dischi per "Installa e conserva tutto" (Horizon OS 0.3.0.1).
+
+- Linux (Horizon OS, Ubuntu, Fedora…): partizione di sistema ext4/xfs/btrfs con /etc/os-release, utenti in /home.
+  Si può reinstallare Horizon OS al suo posto tenendo Home, utenti, password, Wi-Fi e app Flatpak.
+- Windows: partizione NTFS con Windows\\System32. Horizon OS va accanto (Calamares ridimensiona la partizione).
+
+Scrive /run/horizon-installer/systems.json (per il job horizonkeep) e systems-detected.js (pagina "Disco").
+Monta tutto in sola lettura e smonta subito: non cambia niente sui dischi.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+RUN = "/run/horizon-installer"
+JS = sys.argv[1] if len(sys.argv) > 1 else "/etc/calamares/branding/horizon/systems-detected.js"
+LINUX_FS = ("ext4", "ext3", "xfs", "btrfs")
+
+
+def sh(*args, timeout=60):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def blockdevs():
+    sh("vgchange", "-ay", timeout=60)          # volumi LVM (es. Ubuntu con LVM)
+    data = json.loads(sh("lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,FSTYPE,UUID,SIZE,MODEL,PKNAME,MOUNTPOINT,LABEL,RM") or "{}")
+    out = []
+
+    def walk(nodes, disk=None):
+        for n in nodes or []:
+            d = disk
+            if n.get("type") in ("disk", "loop") and disk is None:
+                d = {"path": n["path"], "model": (n.get("model") or "").strip(), "size": int(n.get("size") or 0)}
+            n["disk"] = d
+            if n.get("type") in ("part", "lvm") and not n.get("fstype"):
+                # senza il database di udev lsblk non conosce il file system: lo chiede a blkid
+                for k in ("TYPE", "UUID", "LABEL"):
+                    v = sh("blkid", "-p", "-o", "value", "-s", k, n["path"]).strip()
+                    if v:
+                        n[k.lower() if k != "TYPE" else "fstype"] = v
+            out.append(n)
+            walk(n.get("children"), d)
+    walk(data.get("blockdevices"))
+    return out
+
+
+def live_disks(devs):
+    """Il disco della ISO/chiavetta da cui gira l'installer: non si tocca."""
+    src = ""
+    for line in open("/proc/mounts"):
+        dev, mnt = line.split()[:2]
+        if mnt in ("/cdrom", "/run/live/medium", "/media/cdrom"):
+            src = dev
+    return {d["disk"]["path"] for d in devs if d.get("path") == src and d.get("disk")}
+
+
+def gib(n):
+    return round(n / 1024 ** 3, 1)
+
+
+class Mounted:
+    def __init__(self, dev, fs, opts="ro"):
+        self.dev, self.fs, self.opts, self.dir = dev, fs, opts, None
+
+    def __enter__(self):
+        self.dir = tempfile.mkdtemp(prefix="hz-detect-")
+        fs = "ntfs3" if self.fs == "ntfs" else self.fs
+        extra = ["-o", self.opts + (",norecovery" if fs in ("xfs",) else "")]
+        if subprocess.run(["mount", "-t", fs] + extra + [self.dev, self.dir], capture_output=True).returncode != 0:
+            if fs == "ntfs3":   # partizione NTFS "sporca" (Windows ibernato o Avvio rapido): riprova con ntfs-3g
+                if subprocess.run(["mount", "-t", "ntfs-3g", "-o", "ro", self.dev, self.dir], capture_output=True).returncode == 0:
+                    return self.dir
+            os.rmdir(self.dir)
+            self.dir = None
+        return self.dir
+
+    def __exit__(self, *a):
+        if self.dir:
+            subprocess.run(["umount", "-l", self.dir], capture_output=True)
+            try:
+                os.rmdir(self.dir)
+            except OSError:
+                pass
+
+
+def os_release(root):
+    info = {}
+    for p in ("etc/os-release", "usr/lib/os-release"):
+        try:
+            for line in open(os.path.join(root, p)):
+                k, _, v = line.strip().partition("=")
+                info[k] = v.strip('"')
+            break
+        except OSError:
+            continue
+    return info
+
+
+def read_fstab(root):
+    entries = []
+    try:
+        for line in open(os.path.join(root, "etc/fstab")):
+            line = line.split("#")[0].strip()
+            if not line:
+                continue
+            f = line.split()
+            if len(f) >= 3:
+                entries.append({"spec": f[0], "mnt": f[1], "fs": f[2], "opts": f[3] if len(f) > 3 else "defaults"})
+    except OSError:
+        pass
+    return entries
+
+
+def resolve(spec, devs):
+    if spec.startswith("UUID="):
+        u = spec[5:]
+        return next((d for d in devs if d.get("uuid") == u), None)
+    if spec.startswith("/dev/"):
+        real = os.path.realpath(spec)
+        return next((d for d in devs if d.get("path") in (spec, real)), None)
+    if spec.startswith("LABEL="):
+        return next((d for d in devs if d.get("label") == spec[6:]), None)
+    return None
+
+
+def users_of(etc_root, home_root):
+    users = []
+    try:
+        for line in open(os.path.join(etc_root, "etc/passwd")):
+            f = line.rstrip("\n").split(":")
+            if len(f) < 7:
+                continue
+            uid = int(f[2]) if f[2].isdigit() else -1
+            if 1000 <= uid < 60000 and not f[6].endswith(("nologin", "false")):
+                home = f[5]
+                rel = home[len("/home/"):] if home.startswith("/home/") else None
+                if rel and home_root and os.path.isdir(os.path.join(home_root, rel)):
+                    users.append(f[0])
+    except OSError:
+        pass
+    return users
+
+
+def linux_candidate(d, devs, efi_list):
+    fs = d.get("fstype")
+    subvols = [None]
+    if fs == "btrfs":
+        with Mounted(d["path"], fs) as top:
+            if not top:
+                return None
+            names = sorted(os.listdir(top))
+            # layout con sottovolumi (@ e @home di Ubuntu/Horizon, root e home di Fedora) o file system "piatto"
+            subvols = [s for s in ("@", "root", "@rootfs") if os.path.isfile(os.path.join(top, s, "etc/os-release"))
+                       or os.path.isfile(os.path.join(top, s, "usr/lib/os-release"))] or [None]
+            del names
+    for sv in subvols:
+        opts = "ro" + (f",subvol={sv}" if sv else "")
+        with Mounted(d["path"], fs, opts) as root:
+            if not root:
+                continue
+            rel = os_release(root)
+            if not rel or not os.path.isdir(os.path.join(root, "etc")):
+                continue
+            fstab = read_fstab(root)
+            item = {"kind": "linux", "id": d["path"] + (f"#{sv}" if sv else ""), "device": d["path"], "uuid": d.get("uuid") or "",
+                    "fs": fs, "subvol": sv or "", "disk": d["disk"]["path"], "diskModel": d["disk"]["model"],
+                    "diskSize": gib(d["disk"]["size"]), "name": rel.get("PRETTY_NAME") or rel.get("NAME") or "Linux",
+                    "osId": rel.get("ID", ""), "ok": True, "problem": "", "home": None, "boot": None, "efi": None, "extra": []}
+            for e in fstab:
+                if e["mnt"] in ("/", "none", "swap") or e["fs"] in ("swap", "tmpfs", "proc", "sysfs", "devpts", "nfs", "nfs4", "cifs") \
+                        or "bind" in e["opts"].split(","):
+                    continue
+                part = resolve(e["spec"], devs)
+                opts = e["opts"]
+                sub = re.search(r"subvol=/?([^,]+)", opts)
+                if e["mnt"] == "/home":
+                    if part and part.get("path") == d["path"] and sub:
+                        item["home"] = {"device": d["path"], "uuid": d.get("uuid") or "", "fs": fs, "subvol": sub.group(1), "same": True}
+                    elif part:
+                        item["home"] = {"device": part["path"], "uuid": part.get("uuid") or "", "fs": part.get("fstype") or e["fs"],
+                                        "subvol": sub.group(1) if sub else "", "same": False}
+                    else:
+                        item["ok"], item["problem"] = False, "la partizione della Home non si trova (cifrata o su un altro disco scollegato)"
+                elif e["mnt"] == "/boot":
+                    if part:
+                        item["boot"] = {"device": part["path"], "uuid": part.get("uuid") or "", "fs": part.get("fstype") or e["fs"]}
+                elif e["mnt"] in ("/boot/efi", "/efi"):
+                    if part:
+                        item["efi"] = {"device": part["path"], "uuid": part.get("uuid") or "", "fs": "fat32"}
+                elif part and e["mnt"].startswith("/") and part.get("path") != d["path"]:
+                    item["extra"].append({"device": part["path"], "uuid": part.get("uuid") or "", "fs": part.get("fstype") or e["fs"],
+                                          "mountPoint": e["mnt"], "options": opts})
+            if item["efi"] is None and efi_list:
+                same = [p for p in efi_list if p["disk"]["path"] == d["disk"]["path"]]
+                p = (same or efi_list)[0]
+                item["efi"] = {"device": p["path"], "uuid": p.get("uuid") or "", "fs": "fat32"}
+            # utenti: passwd del vecchio sistema, cartelle nella Home
+            if item["home"] is None or item["home"].get("same") and not item["home"].get("subvol"):
+                item["users"] = users_of(root, os.path.join(root, "home"))
+            else:
+                h = item["home"]
+                hopts = "ro" + (f",subvol={h['subvol']}" if h.get("subvol") else "")
+                with Mounted(h["device"], h["fs"], hopts) as hr:
+                    item["users"] = users_of(root, hr) if hr else []
+            if item["ok"] and not item["users"]:
+                item["ok"], item["problem"] = False, "non ci sono utenti con una cartella nella Home"
+            if os.path.isdir("/sys/firmware/efi") and not item["efi"]:
+                item["ok"], item["problem"] = False, "manca la partizione EFI per l'avvio"
+            st = os.statvfs(root)
+            item["free"] = gib(st.f_bavail * st.f_frsize)
+            item["size"] = gib(int(d.get("size") or 0))
+            return item
+    return None
+
+
+def windows_candidate(d):
+    if d.get("fstype") == "BitLocker":
+        return {"kind": "windows", "id": d["path"], "device": d["path"], "disk": d["disk"]["path"], "diskModel": d["disk"]["model"],
+                "diskSize": gib(d["disk"]["size"]), "name": "Windows (BitLocker)", "ok": False,
+                "problem": "il disco di Windows è cifrato con BitLocker: disattiva BitLocker in Windows e riprova",
+                "size": gib(int(d.get("size") or 0)), "free": 0}
+    with Mounted(d["path"], "ntfs") as m:
+        if not m:
+            return None
+        if not os.path.isdir(os.path.join(m, "Windows", "System32")):
+            return None
+        st = os.statvfs(m)
+        free = gib(st.f_bavail * st.f_frsize)
+        item = {"kind": "windows", "id": d["path"], "device": d["path"], "disk": d["disk"]["path"], "diskModel": d["disk"]["model"],
+                "diskSize": gib(d["disk"]["size"]), "name": "Windows", "ok": True, "problem": "",
+                "size": gib(int(d.get("size") or 0)), "free": free}
+        for n in ("hiberfil.sys",):
+            if os.path.exists(os.path.join(m, n)) and os.path.getsize(os.path.join(m, n)) > 0:
+                item["warn"] = "spegni Windows con Maiusc + Arresta (o disattiva l'Avvio rapido), altrimenti non si può ridimensionare"
+        if free < 40:
+            item["ok"], item["problem"] = False, f"su Windows ci sono solo {free:g} GB liberi: ne servono almeno 40 (30 per Horizon OS)"
+        return item
+
+
+def main():
+    devs = blockdevs()
+    skip = live_disks(devs)
+    devs_ok = [d for d in devs if d.get("disk") and d["disk"]["path"] not in skip and not d.get("mountpoint")]
+    efi = [d for d in devs_ok if d.get("fstype") == "vfat" and d.get("type") == "part"
+           and sh("lsblk", "-no", "PARTTYPE", d["path"]).strip().lower() == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"]
+    systems = []
+    for d in devs_ok:
+        fs = d.get("fstype")
+        try:
+            if fs in LINUX_FS:
+                it = linux_candidate(d, devs, efi)
+            elif fs in ("ntfs", "BitLocker"):
+                it = windows_candidate(d)
+            elif fs == "crypto_LUKS":
+                it = {"kind": "locked", "id": d["path"], "device": d["path"], "disk": d["disk"]["path"],
+                      "diskModel": d["disk"]["model"], "diskSize": gib(d["disk"]["size"]), "name": "Partizione cifrata",
+                      "ok": False, "problem": "è cifrata (LUKS): l'installer non può leggerla né conservarla",
+                      "size": gib(int(d.get("size") or 0)), "free": 0}
+            else:
+                it = None
+        except Exception as e:  # noqa: BLE001 — un disco strano non deve bloccare l'installer
+            print(f"{d.get('path')}: {e}", file=sys.stderr)
+            it = None
+        if it:
+            # il disco della partizione cifrata conta solo se non c'è nient'altro di leggibile
+            systems.append(it)
+    os.makedirs(RUN, exist_ok=True)
+    with open(os.path.join(RUN, "systems.json"), "w") as f:
+        json.dump(systems, f, indent=1)
+    with open(JS, "w") as f:
+        f.write("// Generato da detect-systems\n.pragma library\nvar systems = " + json.dumps(systems, ensure_ascii=False) + "\n")
+    for s in systems:
+        print(f"{s['kind']}: {s['name']} su {s['device']} ({'ok' if s['ok'] else s['problem']})"
+              + (f" utenti: {', '.join(s.get('users', []))}" if s.get("users") else ""))
+    if not systems:
+        print("nessun sistema installato trovato")
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        sys.exit("detect-systems: serve root")
+    shutil.which("lsblk") or sys.exit("manca lsblk")
+    main()

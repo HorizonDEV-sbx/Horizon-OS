@@ -1,12 +1,51 @@
 #!/bin/bash
 # Avvia Calamares nella sessione kiosk dell'installer (sistema live).
 # Uscire dall'installer = spegnere: il supporto live serve solo a installare (nessuna modalità "Prova").
+#
+# "Installa e conserva tutto" (0.3.0.1): la pagina "Disco" scrive /run/horizon-installer/next.json e qui
+# l'installer viene riaperto con un'altra configurazione:
+#   keep    -> /etc/calamares/keep     (al posto di un Linux, tenendo Home, utenti, Wi-Fi, Flatpak)
+#   windows -> /etc/calamares/windows  (accanto a Windows, "Installa accanto" già scelto)
+#   main    -> /etc/calamares          (si torna alla scelta del disco)
 HZ=/usr/lib/horizon/installer
+NEXT=/run/horizon-installer/next.json
+BR=/etc/calamares/branding/horizon
 if [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == horizon-autotest ]]; then
   sudo touch /run/horizon-autotest
 fi
 sudo "$HZ/detect-gpu" | sudo tee -a /var/log/horizon-installer.log
-sudo -E env HOME=/root QT_QPA_PLATFORMTHEME=kde XDG_CURRENT_DESKTOP=KDE calamares -d >/dev/null 2>&1
+sudo "$HZ/detect-systems" 2>&1 | sudo tee -a /var/log/horizon-installer.log
+sudo mkdir -p /run/horizon-installer
+
+conf=/etc/calamares
+while :; do
+  sudo rm -f "$NEXT"
+  # la pagina "Disco" scrive NEXT: allora si chiude Calamares e si riapre con l'altra configurazione
+  ( while sleep 0.5; do
+      if [[ -s $NEXT ]]; then sleep 0.3; sudo pkill -x calamares; break; fi
+    done ) &
+  watcher=$!
+  sudo -E env HOME=/root QT_QPA_PLATFORMTHEME=kde XDG_CURRENT_DESKTOP=KDE QML_XHR_ALLOW_FILE_WRITE=1 \
+    calamares -d -c "$conf" >/dev/null 2>&1
+  kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+  [[ -s $NEXT && ! -e /run/horizon-install-done ]] || break
+  mode=$(sudo python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("mode",""))' "$NEXT")
+  case $mode in
+    keep)
+      sudo python3 - "$NEXT" "$BR/keep-chosen.js" <<'PY'
+import json, sys
+nxt = json.load(open(sys.argv[1]))
+systems = json.load(open("/run/horizon-installer/systems.json"))
+s = next((x for x in systems if x["id"] == nxt.get("id")), None)
+open(sys.argv[2], "w").write("// Scritto da run-installer\n.pragma library\nvar system = " + json.dumps(s, ensure_ascii=False) + "\n")
+PY
+      sudo cp "$NEXT" /run/horizon-installer/chosen.json
+      conf=/etc/calamares/keep ;;
+    windows) conf=/etc/calamares/windows ;;
+    *)       conf=/etc/calamares ;;
+  esac
+  echo "[$(date +%T)] run-installer: riapro l'installer con $conf" | sudo tee -a /var/log/horizon-installer.log
+done
 # Installazione completata -> riavvio nel sistema installato; installer chiuso prima -> spegnimento.
 if [[ -e /run/horizon-install-done ]]; then
   sudo systemctl reboot
