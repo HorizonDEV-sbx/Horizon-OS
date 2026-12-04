@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Cassaforte
+GenericName=Cartella cifrata
+Comment=Una cartella protetta da password per i file riservati
+Exec=horizon-vault
+Icon=horizon-vault
+Categories=System;Security;Utility;
+Keywords=cassaforte;vault;password;cifrata;privato;riservato;segreto;sicurezza;gocryptfs;
