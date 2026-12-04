@@ -5,8 +5,13 @@ Crea uno schermo virtuale in Plasma (krfb-virtualmonitor, KDE) e lo trasmette in
 protocollo VNC, protetto da un codice di 6 cifre. L'app Horizon Kinect del tablet trova il PC da sola:
 ogni 2 secondi il PC annuncia sulla porta UDP 47800 nome, porta e risoluzione, e risponde alle
 richieste "HZK?" del tablet (utile quando il broadcast non passa, es. reti ospiti).
+
+Dalla 0.3.0 anche tra PC: "Guarda un PC" trova gli altri PC Horizon con Kinect acceso e ne mostra lo
+schermo in una finestra (viewer.py, rfb.py). Con "Duplica lo schermo" lo schermo virtuale ripete quello
+principale (kscreen-doctor), così l'altro PC vede esattamente questo schermo.
 """
 import json
+import subprocess
 import os
 import secrets
 import shutil
@@ -16,14 +21,16 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 sys.path.insert(0, "/usr/lib/horizon/python")
 sys.path.insert(0, os.path.join(HERE, "..", "common", "python"))
 
 from PySide6.QtCore import Property, QObject, QProcess, QTimer, Signal, Slot  # noqa: E402
 from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
-from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
+from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType  # noqa: E402
 
 from horizon_common import setup_qml_engine  # noqa: E402
+import viewer  # noqa: E402
 
 DISCOVERY_PORT = 47800
 VNC_PORT = 5900
@@ -58,6 +65,15 @@ def local_addresses():
         except OSError:
             pass
     return out
+
+
+def screen_outputs():
+    """Schermi di Plasma (kscreen-doctor -j): lista di dict con name, enabled, priority."""
+    try:
+        out = subprocess.run(["kscreen-doctor", "-j"], capture_output=True, text=True, timeout=10).stdout
+        return json.loads(out).get("outputs", [])
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
 
 
 class Announcer(threading.Thread):
@@ -104,6 +120,8 @@ class Backend(QObject):
         self._code, self._state, self._log = "", "off", ""
         self._res = 0
         self._clients = 0
+        self._mirror = False
+        self._before = set()
 
     # --- proprietà ---
     @Property(bool, constant=True)
@@ -126,6 +144,17 @@ class Backend(QObject):
     def resolution(self, i):
         self._res = max(0, min(int(i), len(RESOLUTIONS) - 1))
         self.changed.emit()
+
+    @Property(bool, notify=changed)
+    def mirror(self):
+        return self._mirror
+
+    @mirror.setter
+    def mirror(self, on):
+        self._mirror = bool(on)
+        self.changed.emit()
+        if self._state == "on":
+            self._applyMirror()
 
     @Property(str, notify=changed)
     def state(self):          # off | starting | on
@@ -158,6 +187,7 @@ class Backend(QObject):
         self._idle = time.monotonic()
         self._state, self._clients = "starting", 0
         self.changed.emit()
+        self._before = {o.get("name") for o in screen_outputs()}
         self._proc = QProcess(self)
         self._proc.setProcessChannelMode(QProcess.MergedChannels)
         self._proc.readyReadStandardOutput.connect(self._output)
@@ -186,6 +216,26 @@ class Backend(QObject):
         if self._proc is not None and self._proc.state() == QProcess.Running:
             self._state = "on"
             self.changed.emit()
+            if self._mirror:
+                QTimer.singleShot(1000, self._applyMirror)
+
+    def _applyMirror(self, tries=4):
+        """Lo schermo virtuale ripete lo schermo principale (o torna a estenderlo)."""
+        outs = screen_outputs()
+        virt = [o for o in outs if o.get("name") not in self._before]
+        if not virt:
+            if tries > 0 and self._state == "on":
+                QTimer.singleShot(1500, lambda: self._applyMirror(tries - 1))
+            elif self._mirror:
+                self.message.emit("Per duplicare: Impostazioni di sistema → Schermi → Horizon Kinect → Replica di")
+            return
+        main = [o for o in outs if o.get("enabled") and o not in virt]
+        main.sort(key=lambda o: o.get("priority") or 99)
+        target = main[0]["name"] if (self._mirror and main) else "none"
+        p = subprocess.run(["kscreen-doctor", f"output.{virt[0]['name']}.mirror.{target}"],
+                           capture_output=True, text=True, timeout=15)
+        if p.returncode != 0 and self._mirror:
+            self.message.emit("Per duplicare: Impostazioni di sistema → Schermi → Horizon Kinect → Replica di")
 
     @Slot()
     def stop(self):
@@ -227,9 +277,13 @@ def main():
     app.setWindowIcon(QIcon.fromTheme("horizon-kinect"))
     qml = QQmlApplicationEngine()
     setup_qml_engine(qml)
+    qmlRegisterType(viewer.RfbView, "org.horizon.kinect", 1, 0, "RfbView")
     backend = Backend()
+    finder = viewer.Finder({socket.gethostname()})
     app.aboutToQuit.connect(backend.shutdown)
+    app.aboutToQuit.connect(finder.stop)
     qml.rootContext().setContextProperty("backend", backend)
+    qml.rootContext().setContextProperty("finder", finder)
     qml.load(os.path.join(HERE, "qml", "Main.qml"))
     if not qml.rootObjects():
         sys.exit(1)

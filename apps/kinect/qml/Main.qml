@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import org.horizon.ui
+import org.horizon.kinect
 
 ApplicationWindow {
     id: win
@@ -14,11 +15,18 @@ ApplicationWindow {
     property var res: JSON.parse(backend.resolutions)
     property var addrs: JSON.parse(backend.addresses)
     property bool on: backend.state === "on"
+    property string page: "share"          // share | watch
+    property var pcs: JSON.parse(finder.pcs)
+    property string pick: ""                // indirizzo del PC scelto (aspetta il codice)
+    property int pickPort: 5900
+
+    onPageChanged: page === "watch" ? finder.start() : finder.stop()
 
     Connections {
         target: backend
-        function onMessage(m) { toast.text = m; toast.opacity = 1; toastTimer.restart() }
+        function onMessage(m) { win.say(m) }
     }
+    function say(m) { toast.text = m; toast.opacity = 1; toastTimer.restart() }
 
     ColumnLayout {
         anchors.fill: parent
@@ -49,19 +57,23 @@ ApplicationWindow {
                     spacing: 6; Layout.fillWidth: true
                     Text {
                         color: "#fff"; font.pixelSize: 28; font.bold: true
-                        text: win.on ? "Il tablet è il tuo secondo schermo"
+                        text: win.page === "watch" ? "Guarda lo schermo di un altro PC"
+                             : win.on ? (backend.mirror ? "Questo schermo è condiviso" : "Il tablet è il tuo secondo schermo")
                              : backend.state === "starting" ? "Avvio dello schermo virtuale…"
                              : "Usa il tablet come secondo schermo"
                     }
                     Text {
                         color: Theme.sub; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.WordWrap
-                        text: win.on
+                        text: win.page === "watch"
+                              ? "Vedi e usi un altro PC Horizon OS della stessa rete, con mouse e tastiera di questo PC."
+                              : win.on
                               ? (backend.clients > 0 ? "Tablet collegato. Trascina le finestre verso lo schermo \"Horizon Kinect\"."
                                                      : "Apri Horizon Kinect sul tablet e scegli " + backend.hostname + ".")
                               : "PC e tablet devono essere sulla stessa rete Wi-Fi."
                     }
                 }
                 HButton {
+                    visible: win.page === "share"
                     text: win.on || backend.state === "starting" ? "Ferma" : "Avvia"
                     primary: !win.on
                     enabled: backend.available && backend.wayland
@@ -70,13 +82,165 @@ ApplicationWindow {
             }
         }
 
-        Flickable {
+        Row {   // schede
+            Layout.leftMargin: 28; Layout.topMargin: 18
+            spacing: 10
+            Repeater {
+                model: [{ id: "share", label: "Condividi questo PC" }, { id: "watch", label: "Guarda un altro PC" }]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: tabLbl.implicitWidth + 36; height: 38; radius: 19
+                    color: win.page === modelData.id ? Theme.accentSoft : "transparent"
+                    border.width: 1; border.color: win.page === modelData.id ? Theme.accent : Theme.border
+                    Text { id: tabLbl; anchors.centerIn: parent; text: modelData.label; color: Theme.text; font.pixelSize: 14; font.bold: win.page === modelData.id }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.page = modelData.id }
+                }
+            }
+        }
+
+        Flickable {   // --- guarda un altro PC ---
+            visible: win.page === "watch"
+            Layout.fillWidth: true; Layout.fillHeight: true
+            contentHeight: wcol.implicitHeight + 48
+            clip: true
+            ColumnLayout {
+                id: wcol
+                x: 28; y: 18; width: parent.width - 56
+                spacing: 16
+
+                HCard {
+                    Layout.fillWidth: true; implicitHeight: pcCol.implicitHeight + 36
+                    ColumnLayout {
+                        id: pcCol
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                        anchors.margins: 18; spacing: 10
+                        Text { text: "PC Horizon nella rete"; color: Theme.text; font.pixelSize: 16; font.bold: true }
+                        Text {
+                            visible: win.pcs.length === 0
+                            text: "Cerco… Sull'altro PC apri Horizon Kinect, attiva \"Duplica lo schermo\" e premi Avvia."
+                            color: Theme.sub; font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                        }
+                        Repeater {
+                            model: win.pcs
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true; implicitHeight: 64; radius: 12
+                                color: win.pick === modelData.host ? Theme.cardHover : Theme.bgAlt
+                                border.width: 1; border.color: win.pick === modelData.host ? Theme.accent : Theme.border
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 12; spacing: 14
+                                    Text { text: "🖥"; font.pixelSize: 26; color: Theme.text }
+                                    ColumnLayout {
+                                        spacing: 2; Layout.fillWidth: true
+                                        Text { text: modelData.name; color: Theme.text; font.pixelSize: 15; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                                        Text { text: modelData.host + (modelData.w ? "  ·  " + modelData.w + " × " + modelData.h : ""); color: Theme.dim; font.pixelSize: 12 }
+                                    }
+                                    HButton {
+                                        text: "Collega"; primary: win.pick !== modelData.host
+                                        onClicked: { win.pick = modelData.host; win.pickPort = modelData.port; codeField.text = ""; codeField.forceActiveFocus() }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HCard {   // codice
+                    visible: win.pick !== ""
+                    Layout.fillWidth: true; implicitHeight: 120
+                    RowLayout {
+                        anchors.fill: parent; anchors.margins: 20; spacing: 16
+                        ColumnLayout {
+                            spacing: 6; Layout.fillWidth: true
+                            Text { text: "Codice che vedi sull'altro PC"; color: Theme.sub; font.pixelSize: 13 }
+                            TextField {
+                                id: codeField
+                                Layout.preferredWidth: 260; implicitHeight: 48
+                                font.pixelSize: 26; font.bold: true; font.letterSpacing: 3
+                                color: Theme.text; placeholderText: "0000 0000"; placeholderTextColor: Theme.dim
+                                inputMethodHints: Qt.ImhDigitsOnly
+                                validator: RegularExpressionValidator { regularExpression: /[0-9 ]{0,9}/ }
+                                background: Rectangle { radius: 10; color: Theme.card; border.color: codeField.activeFocus ? Theme.accent : Theme.border }
+                                onAccepted: connectBtn.clicked()
+                            }
+                        }
+                        HButton { text: "Annulla"; primary: false; onClicked: win.pick = "" }
+                        HButton {
+                            id: connectBtn
+                            text: view.link === "connecting" ? "Collegamento…" : "Guarda"
+                            enabled: codeField.text.replace(/ /g, "").length === 8 && view.link === "off"
+                            onClicked: view.connectTo(win.pick, win.pickPort, codeField.text)
+                        }
+                    }
+                }
+
+                HCard {   // indirizzo a mano
+                    Layout.fillWidth: true; implicitHeight: manCol.implicitHeight + 36
+                    ColumnLayout {
+                        id: manCol
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                        anchors.margins: 18; spacing: 10
+                        Text { text: "Il PC non compare?"; color: Theme.text; font.pixelSize: 16; font.bold: true }
+                        Text {
+                            text: "Scrivi l'indirizzo che l'altro PC mostra sotto il codice (es. 192.168.1.20)."
+                            color: Theme.sub; font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                        }
+                        RowLayout {
+                            spacing: 10
+                            TextField {
+                                id: addrField
+                                Layout.preferredWidth: 260; implicitHeight: 40
+                                color: Theme.text; placeholderText: "192.168.1.20"; placeholderTextColor: Theme.dim; font.pixelSize: 14
+                                background: Rectangle { radius: 10; color: Theme.card; border.color: addrField.activeFocus ? Theme.accent : Theme.border }
+                                onAccepted: useAddr.clicked()
+                            }
+                            HButton {
+                                id: useAddr
+                                text: "Usa questo indirizzo"; primary: false
+                                enabled: addrField.text.trim().length > 0
+                                onClicked: {
+                                    finder.ask(addrField.text)
+                                    win.pick = addrField.text.trim(); win.pickPort = 5900
+                                    codeField.text = ""; codeField.forceActiveFocus()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HCard {
+                    Layout.fillWidth: true; implicitHeight: wHow.implicitHeight + 36
+                    ColumnLayout {
+                        id: wHow
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                        anchors.margins: 18; spacing: 8
+                        Text { text: "Come si usa"; color: Theme.text; font.pixelSize: 16; font.bold: true }
+                        Repeater {
+                            model: [
+                                "1.  Sull'altro PC: Horizon Kinect → Condividi questo PC → attiva \"Duplica lo schermo\" → Avvia.",
+                                "2.  Qui: scegli il PC, scrivi il codice di 8 cifre e premi Guarda.",
+                                "3.  Si apre una finestra con lo schermo dell'altro PC: mouse e tastiera funzionano lì dentro.",
+                                "In alto nella finestra trovi Schermo intero e Chiudi (sposta il mouse sul bordo in alto)."
+                            ]
+                            delegate: Text {
+                                required property string modelData
+                                text: modelData; color: Theme.sub; font.pixelSize: 14
+                                wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Flickable {   // --- condividi questo PC ---
+            visible: win.page === "share"
             Layout.fillWidth: true; Layout.fillHeight: true
             contentHeight: col.implicitHeight + 48
             clip: true
             ColumnLayout {
                 id: col
-                x: 28; y: 24; width: parent.width - 56
+                x: 28; y: 18; width: parent.width - 56
                 spacing: 16
 
                 HCard {   // avvisi
@@ -114,6 +278,22 @@ ApplicationWindow {
                             }
                             Text { text: backend.hostname; color: Theme.dim; font.pixelSize: 13 }
                         }
+                    }
+                }
+
+                HCard {   // duplica
+                    Layout.fillWidth: true; implicitHeight: 84
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 14; spacing: 14
+                        ColumnLayout {
+                            spacing: 3; Layout.fillWidth: true
+                            Text { text: "Duplica lo schermo"; color: Theme.text; font.pixelSize: 16; font.bold: true }
+                            Text {
+                                text: "Chi si collega vede lo stesso schermo di questo PC invece di uno schermo in più. Da usare con un altro PC Horizon."
+                                color: Theme.sub; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            }
+                        }
+                        Switch { checked: backend.mirror; onToggled: backend.mirror = checked }
                     }
                 }
 
@@ -175,6 +355,54 @@ ApplicationWindow {
                     }
                 }
             }
+        }
+    }
+
+    Connections {
+        target: view
+        function onFailed(m) { win.say(m) }
+        function onLinkChanged() {
+            if (view.link === "on") { win.pick = ""; viewWin.show(); viewWin.raise(); view.forceActiveFocus() }
+            if (view.link === "off") viewWin.hide()
+        }
+    }
+
+    Window {   // finestra con lo schermo dell'altro PC
+        id: viewWin
+        objectName: "viewWin"
+        width: 1280; height: 800
+        title: (view.title || "Altro PC") + " — Horizon Kinect"
+        color: "#000"
+        onClosing: view.disconnect()
+        RfbView {
+            id: view
+            objectName: "view"
+            anchors.fill: parent
+            focus: true
+        }
+        Item {   // barra in alto: compare con il mouse sul bordo
+            id: bar
+            anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
+            width: barRow.implicitWidth + 24; height: 52
+            property bool shown: barHover.hovered || hotHover.hovered || view.link === "connecting"
+            HoverHandler { id: barHover }
+            Rectangle {
+                width: parent.width; height: 44; y: bar.shown ? 6 : -60; radius: 14
+                color: Qt.rgba(0.08, 0.04, 0.1, 0.92); border.color: Theme.border
+                Behavior on y { NumberAnimation { duration: 150 } }
+                Row {
+                    id: barRow
+                    anchors.centerIn: parent; spacing: 8
+                    Text { text: view.title; color: Theme.text; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter; rightPadding: 8 }
+                    HButton { text: viewWin.visibility === Window.FullScreen ? "Finestra" : "Schermo intero"; primary: false; implicitHeight: 32
+                              onClicked: { viewWin.visibility === Window.FullScreen ? viewWin.showNormal() : viewWin.showFullScreen(); view.forceActiveFocus() } }
+                    HButton { text: "Chiudi"; implicitHeight: 32; onClicked: view.disconnect() }
+                }
+            }
+        }
+        Item {   // striscia sensibile sul bordo in alto
+            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; height: 4
+            HoverHandler { id: hotHover }
         }
     }
 

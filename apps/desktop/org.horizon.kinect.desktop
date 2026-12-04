@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Horizon Kinect
-GenericName=Tablet come secondo schermo
-Comment=Usa lo schermo del tablet come display secondario del PC
+GenericName=Secondo schermo e schermo di un altro PC
+Comment=Usa un tablet come secondo schermo o guarda lo schermo di un altro PC Horizon
 Exec=horizon-kinect
 Icon=horizon-kinect
 Categories=System;Utility;
-Keywords=tablet;schermo;monitor;display;secondario;kinect;vnc;
+Keywords=tablet;schermo;monitor;display;secondario;kinect;vnc;remoto;proietta;duplica;
