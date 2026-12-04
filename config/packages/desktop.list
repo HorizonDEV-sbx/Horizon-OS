@@ -81,3 +81,7 @@ libspa-0.2-bluetooth
 iio-sensor-proxy
 thermald
 switcheroo-control
+# Anteprime delle immagini nel selettore degli sfondi e in Dolphin (generatori di miniature di KIO)
+kio-extras
+# Cassaforte (0.3.0): cartella cifrata con password
+gocryptfs

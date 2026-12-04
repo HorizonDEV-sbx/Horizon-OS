@@ -32,3 +32,4 @@ etc/skel/Aggiornamenti
 !etc/casper.conf
 !usr/share/horizon/overrides*
 usr/share/aurorae/themes/Horizon
+etc/xdg/mimeapps.list

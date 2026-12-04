@@ -1,4 +1,4 @@
-# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store, Kinect, VR Station) e profili hardware Neo
+# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store, Kinect, VR Station, Cassaforte) e profili hardware Neo
 chroot_mount
 
 apt_install python3 python3-gi \
@@ -11,13 +11,13 @@ AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore updater kinect vrstation; do
+for app in specsheet neo-diagnostics appstore updater kinect vrstation vault; do
   mkdir -p "$H/apps/$app"
   rsync -a --exclude system --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
 install -m644 "$AP/common/python/horizon_common.py" "$H/python/"
-chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/updater/engine.py"
+chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
 
 # Comandi
@@ -39,11 +39,17 @@ wrapper horizon-appstore             /usr/lib/horizon/apps/appstore/main.py
 wrapper horizon-update-gui           /usr/lib/horizon/apps/updater/main.py
 wrapper horizon-kinect               /usr/lib/horizon/apps/kinect/main.py
 wrapper horizon-vr-station           /usr/lib/horizon/apps/vrstation/main.py
+wrapper horizon-vault                /usr/lib/horizon/apps/vault/main.py
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
 ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 
 # Voci di menu e icone
 install -m644 "$AP"/desktop/*.desktop "$CHROOT/usr/share/applications/"
+# I file .deb si aprono con l'App Store (0.3.0)
+mkdir -p "$CHROOT/etc/xdg"
+printf '[Default Applications]\napplication/vnd.debian.binary-package=org.horizon.appstore.desktop;\napplication/x-deb=org.horizon.appstore.desktop;\n' \
+  > "$CHROOT/etc/xdg/mimeapps.list"
+in_chroot update-desktop-database -q /usr/share/applications 2>/dev/null || true
 ICONS=$CHROOT/usr/share/icons/hicolor
 for svg in "$AP"/icons/*.svg; do
   n=$(basename "$svg" .svg)
@@ -68,6 +74,9 @@ install -m644 "$AP"/updater/system/horizon-update-*.{path,service,timer} "$CHROO
 install -m644 "$AP/updater/system/horizon-tmpfiles.conf" "$CHROOT/usr/share/user-tmpfiles.d/horizon.conf"
 printf '[Desktop Entry]\nIcon=horizon-update\n' > "$CHROOT/etc/skel/Aggiornamenti/.directory"
 in_chroot systemctl --global enable horizon-update-watch.path horizon-update-login.service horizon-update-online.timer
+# Aggiornamenti automatici (0.3.0): servizio di sistema, una volta al giorno con il PC alla corrente
+install -m644 "$AP"/updater/system/root/horizon-update-auto.{service,timer} "$CHROOT/etc/systemd/system/"
+in_chroot systemctl enable horizon-update-auto.timer
 
 # Profili hardware Neo (Fase 7)
 if [[ -d "$SRC/neo" ]]; then
