@@ -3,6 +3,7 @@
 poi avvio del sistema installato e verifiche.
 
   python3 tests/install-test.py essential|typical|max|workstation|lowspec [--mode uefi|sb] [--phase all|install|verify]
+  HZ_ISO=<vecchia>.iso HZ_ISO2=<nuova>.iso python3 tests/install-test.py keep   ("Installa e conserva tutto")
 
 Le coordinate dei clic si riferiscono allo schermo 1920x1080 (vedi tests/vm.py).
 Credenziali di test: tests/fixtures/autotest.env. Screenshot e risultati: tests/runs/install-<modalità>/
@@ -119,40 +120,7 @@ def wait_stopped(name, timeout):
     return False
 
 
-def phase_install(mode, fw, r, e):
-    iso = os.environ.get("HZ_ISO") or sorted(f for f in os.listdir(os.path.join(ROOT, "out")) if f.endswith(".iso"))[-1]
-    start(r.name, iso=os.path.join(ROOT, "out", iso), new_disk=True, diag=True, mode=fw)
-    r.login("horizon")
-    print("[test] live: login seriale ok", flush=True)
-    if os.environ.get("HZ_LIVE_DATE"):
-        # PC con l'orologio indietro (es. HZ_LIVE_DATE=2026-11-15): niente NTP, data sbagliata nel sistema live
-        print("[test] data del sistema live:", r.sh("sudo systemctl stop systemd-timesyncd 2>/dev/null; "
-              f"sudo date -u -s '{os.environ['HZ_LIVE_DATE']}' >/dev/null; date -u"), flush=True)
-    r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
-    r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
-    time.sleep(45)  # Calamares ricontrolla i requisiti (rete) ogni 5 s
-    r.shot("benvenuto")
-    r.click(START, 12); r.shot("posizione")
-    r.click(NEXT, 10); r.shot("tastiera")
-    r.click(NEXT, 15); r.shot("partizioni")
-    r.click(NEXT, 12)
-    r.fill("fullname", e["TEST_FULLNAME"]); r.fill("user", e["TEST_USER"])
-    r.fill("pw1", e["TEST_PASSWORD"]); r.fill("pw2", e["TEST_PASSWORD"])
-    time.sleep(4); r.shot("utenti")
-    r.click(NEXT, 12)
-    if mode == "lowspec":
-        r.key("2"); time.sleep(2)     # il tasto della Tipica non deve cambiare la scelta: c'è solo Workstation
-    else:
-        r.click(MODECARD[mode], 3)
-    r.shot("tipo")
-    r.click(NEXT, 12)
-    r.click(GPU_MESA, 3); r.shot("driver")          # Intel/AMD (Mesa) in VM
-    r.click(NEXT, 15); r.shot("riepilogo")
-    summary = r.sh("sudo grep -E 'Erase|mountPoint|\"/\"' /root/.cache/calamares/session.log | tail -5 || true", 120)
-    print("[test] riepilogo partizioni:", summary.replace("\n", " | ")[:400], flush=True)
-    r.click(NEXT, 6); r.shot("conferma")
-    # Dialogo "Installare ora?": il pulsante di conferma è a sinistra del centro
-    r.key("ret"); time.sleep(20); r.shot("installazione")
+def wait_install(r):
     t0 = time.time()
     while True:
         try:
@@ -192,6 +160,48 @@ def phase_install(mode, fw, r, e):
     print(f"[test] riavvio dopo 'Riavvia ora': {'sì' if r.rebooted else 'NO (VM fermata a mano)'}", flush=True)
     if not r.rebooted:
         vm.cmd_stop(argparse.Namespace(name=r.name))
+
+
+def phase_install(mode, fw, r, e):
+    iso = os.environ.get("HZ_ISO") or sorted(f for f in os.listdir(os.path.join(ROOT, "out")) if f.endswith(".iso"))[-1]
+    start(r.name, iso=os.path.join(ROOT, "out", iso), new_disk=True, diag=True, mode=fw)
+    r.login("horizon")
+    print("[test] live: login seriale ok", flush=True)
+    if os.environ.get("HZ_LIVE_DATE"):
+        # PC con l'orologio indietro (es. HZ_LIVE_DATE=2026-11-15): niente NTP, data sbagliata nel sistema live
+        print("[test] data del sistema live:", r.sh("sudo systemctl stop systemd-timesyncd 2>/dev/null; "
+              f"sudo date -u -s '{os.environ['HZ_LIVE_DATE']}' >/dev/null; date -u"), flush=True)
+    r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
+    r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
+    time.sleep(45)  # Calamares ricontrolla i requisiti (rete) ogni 5 s
+    r.shot("benvenuto")
+    diskpage = r.sh("grep -c 'packagechooserq@disk' /etc/calamares/settings.conf || true").endswith("1")
+    if diskpage:                      # 0.3.0.1+: pagina "Disco", resta "Cancella e installa"
+        r.click(START, 12); r.shot("disco")
+        r.click(NEXT, 12); r.shot("posizione")
+    else:
+        r.click(START, 12); r.shot("posizione")
+    r.click(NEXT, 10); r.shot("tastiera")
+    r.click(NEXT, 15); r.shot("partizioni")
+    r.click(NEXT, 12)
+    r.fill("fullname", e["TEST_FULLNAME"]); r.fill("user", e["TEST_USER"])
+    r.fill("pw1", e["TEST_PASSWORD"]); r.fill("pw2", e["TEST_PASSWORD"])
+    time.sleep(4); r.shot("utenti")
+    r.click(NEXT, 12)
+    if mode == "lowspec":
+        r.key("2"); time.sleep(2)     # il tasto della Tipica non deve cambiare la scelta: c'è solo Workstation
+    else:
+        r.click(MODECARD[mode], 3)
+    r.shot("tipo")
+    r.click(NEXT, 12)
+    r.click(GPU_MESA, 3); r.shot("driver")          # Intel/AMD (Mesa) in VM
+    r.click(NEXT, 15); r.shot("riepilogo")
+    summary = r.sh("sudo grep -E 'Erase|mountPoint|\"/\"' /root/.cache/calamares/session.log | tail -5 || true", 120)
+    print("[test] riepilogo partizioni:", summary.replace("\n", " | ")[:400], flush=True)
+    r.click(NEXT, 6); r.shot("conferma")
+    # Dialogo "Installare ora?": il pulsante di conferma è a sinistra del centro
+    r.key("ret"); time.sleep(20); r.shot("installazione")
+    wait_install(r)
 
 
 def phase_verify(mode, fw, r, e):
@@ -244,18 +254,116 @@ def phase_verify(mode, fw, r, e):
     print("ESITO:", "OK" if ok else "FALLITO", flush=True)
     return ok
 
+# --- "Installa e conserva tutto" (0.3.0.1) -----------------------------------------------------------
+# 1) install: la versione vecchia (HZ_ISO=horizon-os-0.3.0-amd64.iso) in modalità tipica
+# 2) seed:    sul sistema installato si mettono file, impostazioni, una rete Wi-Fi e un nome del PC
+# 3) keep:    con la ISO nuova (HZ_ISO2) si sceglie "Installa e conserva tutto" nella pagina Disco
+# 4) verify:  stesso utente e password, file e impostazioni ancora lì, sistema nuovo
+KEEP_FILES = {"Documenti/prova-conserva.txt": "ciao da prima dell'installazione",
+              ".config/horizon-prova.conf": "tema=viola",
+              "Giochi/salvataggio.dat": "livello=42"}
+
+
+def sudo(e, cmd):
+    return f"echo '{e['TEST_PASSWORD']}' | sudo -S -p '' sh -c \"{cmd}\""
+
+
+def phase_seed(fw, r, e):
+    start(r.name, boot="disk", keep_vars=True, mode=fw)
+    r.login(e["TEST_USER"], e["TEST_PASSWORD"])
+    for f, txt in KEEP_FILES.items():
+        r.sh(f"mkdir -p ~/$(dirname {f}) && printf '%s' '{txt}' > ~/{f}")
+    r.sh("dd if=/dev/urandom of=~/Giochi/grande.bin bs=1M count=64 status=none; sha256sum ~/Giochi/grande.bin > ~/Giochi/grande.sha")
+    r.sh(sudo(e, "nmcli connection add type wifi ifname '*' con-name CasaProva ssid CasaProva >/dev/null; "
+                 "hostnamectl set-hostname pc-di-prova"))
+    seed = {"id": r.sh("id"), "hash": r.sh(sudo(e, f"getent shadow {e['TEST_USER']} | cut -d: -f2")),
+            "os": r.sh("grep PRETTY /etc/os-release"), "flatpak": r.sh("flatpak list --app --columns=application | sort | tr '\\n' ' '"),
+            "sha": r.sh("cat ~/Giochi/grande.sha | cut -d' ' -f1")}
+    json.dump(seed, open(os.path.join(r.out, "seed.json"), "w"), indent=2, ensure_ascii=False)
+    print("[test] seed:", json.dumps(seed, ensure_ascii=False), flush=True)
+    r.sh("sync")
+    vm.cmd_stop(argparse.Namespace(name=r.name))
+
+
+def phase_keep(fw, r, e):
+    iso = os.environ["HZ_ISO2"]
+    start(r.name, iso=os.path.join(ROOT, "out", iso), diag=True, mode=fw)   # stesso disco, niente new_disk
+    r.login("horizon")
+    r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
+    r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
+    time.sleep(45)
+    found = r.sh("sudo cat /run/horizon-installer/systems.json | python3 -c \"import json,sys;"
+                 "print([(s['kind'],s['name'],s['ok'],s.get('users')) for s in json.load(sys.stdin)])\"")
+    print("[test] sistemi trovati:", found, flush=True)
+    r.shot("benvenuto")
+    r.click(START, 12); r.shot("disco")
+    r.click((960, 110), 2)            # fuoco alla pagina (titolo), poi tasto 2 = primo sistema trovato
+    r.key("2"); time.sleep(3); r.shot("disco-passaggio")
+    r.sh("until sudo grep -q 'riapro l.installer con /etc/calamares/keep' /var/log/horizon-installer.log; do sleep 2; done", 120)
+    r.sh("sleep 3; until pgrep -x calamares >/dev/null; do sleep 2; done", 120)
+    time.sleep(40); r.shot("conserva")
+    r.click(NEXT, 10); r.shot("posizione")
+    r.click(NEXT, 10); r.shot("tastiera")
+    r.click(NEXT, 12)
+    r.click(MODECARD["typical"], 3); r.shot("tipo")
+    r.click(NEXT, 12)
+    r.click(GPU_MESA, 3); r.shot("driver")
+    r.click(NEXT, 15); r.shot("riepilogo")
+    r.click(NEXT, 6); r.shot("conferma")
+    r.key("ret"); time.sleep(20); r.shot("installazione")
+    wait_install(r)
+
+
+def phase_keepverify(fw, r, e):
+    ok = phase_verify("typical", fw, r, e)            # stesse verifiche dell'installazione normale
+    seed = json.load(open(os.path.join(r.out, "seed.json")))
+    # phase_verify ha già fatto il login con utente e password di prima
+    res = {"files": {}}
+    for f, txt in KEEP_FILES.items():
+        res["files"][f] = r.sh(f"cat ~/{f} 2>&1") == txt
+    res["sha_ok"] = r.sh("cut -d' ' -f1 ~/Giochi/grande.sha; sha256sum ~/Giochi/grande.bin | cut -d' ' -f1 | sed 's/^/=/'")
+    res["sha_ok"] = res["sha_ok"].count(seed["sha"]) == 2
+    res["id"] = r.sh("id"); res["id_same"] = res["id"].split()[0] == seed["id"].split()[0]
+    res["hash_same"] = r.sh(sudo(e, f"getent shadow {e['TEST_USER']} | cut -d: -f2")) == seed["hash"]
+    res["sudo"] = r.sh(sudo(e, "id -u"))
+    res["hostname"] = r.sh("hostname")
+    res["wifi"] = r.sh("nmcli -t -f NAME connection show | grep -c CasaProva || true")
+    res["flatpak"] = r.sh("flatpak list --app --columns=application | sort | tr '\\n' ' '")
+    res["os_before"], res["os_after"] = seed["os"], r.sh("grep PRETTY /etc/os-release")
+    res["leftovers"] = r.sh("ls -A / | tr '\\n' ' '; ls -d /.horizon-conserva 2>&1 | tail -1")
+    res["keep_log"] = r.sh("grep -i horizonkeep /var/log/horizon/installer.log 2>/dev/null | tail -5; true")
+    print(json.dumps(res, indent=2, ensure_ascii=False), flush=True)
+    json.dump(res, open(os.path.join(r.out, "keep-verify.json"), "w"), indent=2, ensure_ascii=False)
+    kok = (all(res["files"].values()) and res["sha_ok"] and res["id_same"] and res["hash_same"]
+           and res["sudo"].endswith("0") and res["hostname"] == "pc-di-prova" and res["wifi"].endswith("1")
+           and res["flatpak"] == seed["flatpak"] and "0.3.0.1" in res["os_after"])
+    print("ESITO CONSERVA:", "OK" if kok else "FALLITO", flush=True)
+    return ok and kok
+
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=list(EXPECT))
+    ap.add_argument("mode", choices=list(EXPECT) + ["keep"])
     ap.add_argument("--fw", default="uefi", choices=["uefi", "sb"])
-    ap.add_argument("--phase", default="all", choices=["all", "install", "verify"])
+    ap.add_argument("--phase", default="all", choices=["all", "install", "verify", "seed", "keep"])
     ap.add_argument("--mem", type=int, default=None, help="RAM della VM in MiB (8192; 4096 per lowspec)")
     a = ap.parse_args()
     global MEM
     MEM = a.mem or (4096 if a.mode == "lowspec" else 8192)
     e = env()
     r = Run(f"inst-{a.mode}", os.path.join(vm.RUNS, f"install-{a.mode}"))
+    if a.mode == "keep":   # HZ_ISO = versione vecchia, HZ_ISO2 = versione con "Installa e conserva tutto"
+        if a.phase in ("all", "install"):
+            phase_install("typical", a.fw, r, e)
+        if a.phase in ("all", "seed"):
+            phase_seed(a.fw, r, e)
+        if a.phase in ("all", "keep"):
+            phase_keep(a.fw, r, e)
+        if a.phase in ("all", "verify"):
+            ok = phase_keepverify(a.fw, r, e)
+            vm.cmd_stop(argparse.Namespace(name=r.name))
+            sys.exit(0 if ok else 1)
+        return
     if a.phase in ("all", "install"):
         phase_install(a.mode, a.fw, r, e)
     if a.phase in ("all", "verify"):
