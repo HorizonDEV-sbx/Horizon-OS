@@ -13,11 +13,17 @@ ApplicationWindow {
 
     property string view: !backend.tools ? "tools" : !backend.exists ? "create" : backend.isOpen ? "open" : "locked"
     property bool showPw: false
+    property bool codeSent: false
 
     Connections {
         target: backend
         function onMessage(m) { toast.text = m; toast.opacity = 1; toastTimer.restart() }
-        function onDone(m) { pw1.text = ""; pw2.text = ""; unlockPw.text = ""; oldPw.text = ""; newPw.text = ""; newPw2.text = ""; changeBox.visible = false }
+        function onDone(m) {
+            pw1.text = ""; pw2.text = ""; unlockPw.text = ""; oldPw.text = ""; newPw.text = ""; newPw2.text = ""; changeBox.visible = false
+            recPw.text = ""; recCode.text = ""; recNew.text = ""; recNew2.text = ""
+            if (m !== "") { forgotBox.visible = false; win.codeSent = false }
+        }
+        function onCodeSent() { win.codeSent = true; recCode.forceActiveFocus() }
     }
     onViewChanged: if (view === "locked") unlockPw.forceActiveFocus()
 
@@ -111,14 +117,34 @@ ApplicationWindow {
                             visible: pw2.text.length > 0 && pw1.text !== pw2.text
                             text: "Le due password non sono uguali"; color: Theme.bad; font.pixelSize: 13
                         }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 6
+                            CheckBox { id: recC; checked: backend.account !== ""; enabled: backend.account !== "" }
+                            ColumnLayout {
+                                spacing: 2; Layout.fillWidth: true
+                                Text { text: "Recupero con Horizon Account"; color: Theme.text; font.pixelSize: 14; font.bold: true }
+                                Text {
+                                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 12
+                                    text: backend.account !== ""
+                                        ? "Se dimentichi la password, ti arriva un codice via email a " + backend.account + " per sceglierne una nuova. Il server dell'account custodisce solo metà della chiave: da solo non può aprire la Cassaforte."
+                                        : "Accedi a Horizon Account per poter recuperare la Cassaforte se dimentichi la password."
+                                }
+                                Text {
+                                    visible: backend.account === ""
+                                    text: "<a href='#'>Apri Horizon Account</a>"; color: Theme.accent; linkColor: Theme.accent; font.pixelSize: 12
+                                    onLinkActivated: backend.openAccount()
+                                }
+                            }
+                        }
                         Rectangle {
                             Layout.fillWidth: true; implicitHeight: warnT.implicitHeight + 20; radius: 10
                             color: Qt.rgba(0.96, 0.64, 0.28, 0.12); border.color: Theme.warn
+                            visible: !recC.checked
                             Text {
                                 id: warnT
                                 anchors.fill: parent; anchors.margins: 10; wrapMode: Text.WordWrap
                                 color: Theme.warn; font.pixelSize: 13
-                                text: "Importante: se dimentichi la password i file non si possono recuperare in nessun modo. Scrivila in un posto sicuro."
+                                text: "Importante: senza recupero, se dimentichi la password i file non si possono recuperare in nessun modo. Scrivila in un posto sicuro."
                             }
                         }
                         RowLayout {
@@ -129,7 +155,7 @@ ApplicationWindow {
                                 id: createBtn
                                 text: "Crea la Cassaforte"
                                 enabled: backend.busy === "" && pw1.text.length >= backend.minLength && pw1.text === pw2.text
-                                onClicked: backend.create(pw1.text, pw2.text)
+                                onClicked: backend.create(pw1.text, pw2.text, recC.checked)
                             }
                         }
                     }
@@ -156,7 +182,51 @@ ApplicationWindow {
                         }
                         RowLayout {
                             CheckBox { checked: win.showPw; onToggled: win.showPw = checked }
-                            Text { text: "Mostra la password"; color: Theme.sub; font.pixelSize: 13 }
+                            Text { text: "Mostra la password"; color: Theme.sub; font.pixelSize: 13; Layout.fillWidth: true }
+                            Text {
+                                text: "<a href='#'>Password dimenticata?</a>"; color: Theme.accent; linkColor: Theme.accent; font.pixelSize: 13
+                                onLinkActivated: forgotBox.visible = !forgotBox.visible
+                            }
+                        }
+                        ColumnLayout {
+                            id: forgotBox
+                            visible: false
+                            Layout.fillWidth: true; spacing: 10
+                            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+                            Text {
+                                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 13
+                                text: !backend.recovery
+                                    ? "Per questa Cassaforte il recupero con Horizon Account non è attivo: senza la password i file non si possono aprire."
+                                    : backend.account === ""
+                                    ? "Accedi a Horizon Account con " + backend.recoveryEmail + ", poi torna qui."
+                                    : backend.account !== backend.recoveryEmail
+                                    ? "Il recupero è legato all'account " + backend.recoveryEmail + ": accedi con quello."
+                                    : "Ti mandiamo un codice a " + backend.recoveryEmail + ". Con il codice scegli una nuova password: i file restano come sono."
+                            }
+                            HButton {
+                                visible: backend.recovery && backend.account === ""
+                                text: "Apri Horizon Account"; primary: false; onClicked: backend.openAccount()
+                            }
+                            HButton {
+                                visible: backend.recovery && backend.account !== "" && backend.account === backend.recoveryEmail
+                                text: win.codeSent ? "Manda un altro codice" : "Mandami il codice"
+                                primary: !win.codeSent
+                                enabled: backend.busy === ""
+                                onClicked: backend.sendRecovery()
+                            }
+                            ColumnLayout {
+                                visible: win.codeSent
+                                Layout.fillWidth: true; spacing: 10
+                                PwField { id: recCode; placeholderText: "Codice di 6 cifre dell'email"; echoMode: TextInput.Normal; inputMethodHints: Qt.ImhDigitsOnly; maximumLength: 6 }
+                                PwField { id: recNew; placeholderText: "Nuova password (almeno " + backend.minLength + " caratteri)" }
+                                PwField { id: recNew2; placeholderText: "Ripeti la nuova password" }
+                                HButton {
+                                    Layout.alignment: Qt.AlignRight
+                                    text: "Imposta la nuova password"
+                                    enabled: backend.busy === "" && recCode.text.length === 6 && recNew.text.length >= backend.minLength && recNew.text === recNew2.text
+                                    onClicked: backend.finishRecovery(recCode.text, recNew.text, recNew2.text)
+                                }
+                            }
                         }
                     }
                 }
@@ -203,6 +273,50 @@ ApplicationWindow {
                         Text {
                             text: win.view === "open" ? "Vale dalla prossima apertura." : "Si chiude comunque quando spegni il PC."
                             color: Theme.dim; font.pixelSize: 12
+                        }
+                    }
+                }
+
+                // --- recupero con Horizon Account ---
+                HCard {
+                    visible: win.view === "locked" || win.view === "open"
+                    Layout.fillWidth: true; implicitHeight: recCol.implicitHeight + 36
+                    ColumnLayout {
+                        id: recCol
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                        anchors.margins: 18; spacing: 10
+                        RowLayout {
+                            Layout.fillWidth: true
+                            ColumnLayout {
+                                spacing: 3; Layout.fillWidth: true
+                                Text { text: "Recupero con Horizon Account"; color: Theme.text; font.pixelSize: 15; font.bold: true }
+                                Text {
+                                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: backend.recovery ? Theme.ok : Theme.sub; font.pixelSize: 13
+                                    text: backend.recovery ? "Attivo: il codice arriva a " + backend.recoveryEmail
+                                        : backend.account !== "" ? "Spento: se dimentichi la password i file sono persi."
+                                        : "Spento. Accedi a Horizon Account per attivarlo."
+                                }
+                            }
+                            HButton {
+                                visible: backend.recovery
+                                text: "Spegni"; primary: false; enabled: backend.busy === ""
+                                onClicked: backend.disableRecovery()
+                            }
+                            HButton {
+                                visible: !backend.recovery && backend.account === ""
+                                text: "Apri Horizon Account"; primary: false; onClicked: backend.openAccount()
+                            }
+                        }
+                        RowLayout {
+                            visible: !backend.recovery && backend.account !== ""
+                            Layout.fillWidth: true; spacing: 10
+                            PwField { id: recPw; placeholderText: "Password della Cassaforte"; onAccepted: recOn.clicked() }
+                            HButton {
+                                id: recOn
+                                text: "Attiva"
+                                enabled: backend.busy === "" && recPw.text.length > 0
+                                onClicked: backend.enableRecovery(recPw.text)
+                            }
                         }
                     }
                 }

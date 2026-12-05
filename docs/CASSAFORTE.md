@@ -9,7 +9,19 @@ App di Horizon OS (dalla 0.3.0) per tenere i file riservati in una cartella cifr
 3. **Chiudi** quando hai finito: `~/Cassaforte` sparisce e i file restano solo in forma cifrata.
    La Cassaforte si chiude anche da sola dopo 5 minuti, 15 minuti o 1 ora senza uso (oppure mai), e allo spegnimento.
 
-Se dimentichi la password **i file non si possono recuperare**: non esiste una chiave di riserva.
+Se dimentichi la password e non hai attivato il recupero, **i file non si possono recuperare**.
+
+## Recupero con Horizon Account (dalla 0.3.2)
+
+Con l'accesso a [Horizon Account](ACCOUNT.md) puoi attivare il recupero (alla creazione o dopo, con la
+password attuale). Se dimentichi la password: **Password dimenticata?** → **Mandami il codice** → scrivi il
+codice arrivato all'email dell'account e la nuova password. I file restano come sono.
+
+La chiave principale di gocryptfs è divisa in due: il PC tiene la chiave mescolata (XOR) con un segreto
+casuale (`~/.local/share/horizon-vault/recupero.json`), il server custodisce solo il segreto e lo consegna
+dopo il codice via email (6 cifre, 15 minuti, 5 tentativi). Né il server né chi ha solo il disco hanno
+entrambe le metà. La nuova password si imposta con `gocryptfs -passwd -masterkey=stdin`.
+Serve un server di Horizon Account che possa mandare email.
 
 ## Come funziona
 

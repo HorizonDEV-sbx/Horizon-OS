@@ -33,6 +33,7 @@ class Backend(QObject):
     changed = Signal()
     message = Signal(str)
     done = Signal(str)          # azione riuscita (il QML svuota i campi password)
+    codeSent = Signal()         # codice di recupero mandato via email
 
     def __init__(self):
         super().__init__()
@@ -83,6 +84,19 @@ class Backend(QObject):
             json.dump(self._settings, f)
         self.changed.emit()
 
+    @Property(bool, notify=changed)
+    def recovery(self):
+        return self._st.get("recovery", False)
+
+    @Property(str, notify=changed)
+    def recoveryEmail(self):
+        return self._st.get("recovery_email", "")
+
+    @Property(str, notify=changed)
+    def account(self):
+        """Email di Horizon Account con cui è fatto l'accesso su questo PC ("" se nessuno)."""
+        return self._st.get("account", "")
+
     @Property(int, constant=True)
     def minLength(self):
         return vault.MIN_LEN
@@ -116,15 +130,18 @@ class Backend(QObject):
                 self.changed.emit()
         threading.Thread(target=work, daemon=True).start()
 
-    @Slot(str, str)
-    def create(self, pw, again):
+    @Slot(str, str, bool)
+    def create(self, pw, again, recovery):
         if pw != again:
             self.message.emit("Le due password non sono uguali")
             return
 
         def fn():
-            vault.create(pw)
-            vault.open_(pw, self.idle)
+            try:
+                vault.create(pw, recovery=recovery)
+            finally:
+                if vault.exists():
+                    vault.open_(pw, self.idle)
         self._do("Creo la Cassaforte", fn, "Cassaforte pronta: metti qui i tuoi file riservati", then_open=True)
 
     @Slot(str)
@@ -141,6 +158,38 @@ class Backend(QObject):
             self.message.emit("Le due nuove password non sono uguali")
             return
         self._do("Cambio la password", lambda: vault.passwd(old, new), "Password cambiata")
+
+    # ---------- recupero con Horizon Account ----------
+
+    @Slot(str)
+    def enableRecovery(self, pw):
+        self._do("Attivo il recupero", lambda: vault.recovery_on(pw),
+                 "Recupero attivo: se dimentichi la password ti arriva un codice via email")
+
+    @Slot()
+    def disableRecovery(self):
+        self._do("Spengo il recupero", vault.recovery_off, "Recupero spento")
+
+    @Slot()
+    def sendRecovery(self):
+        def fn():
+            self.message.emit("Codice mandato a " + vault.recovery_send() + ": controlla la posta")
+            self.codeSent.emit()
+        self._do("Mando il codice", fn, "")
+
+
+    @Slot(str, str, str)
+    def finishRecovery(self, code, new, again):
+        if new != again:
+            self.message.emit("Le due nuove password non sono uguali")
+            return
+        self._do("Imposto la nuova password", lambda: vault.recovery_finish(code, new),
+                 "Nuova password impostata: ora puoi aprire la Cassaforte")
+
+    @Slot()
+    def openAccount(self):
+        subprocess.Popen(["horizon-account"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     @Slot()
     def openFolder(self):
