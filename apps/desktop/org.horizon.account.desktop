@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Horizon Account
+GenericName=Account di Horizon OS
+Comment=Accesso, profilo, impostazioni sincronizzate e dispositivi del tuo Horizon Account
+Exec=horizon-account
+Icon=horizon-account
+Categories=Settings;System;
+Keywords=account;horizon;accesso;login;profilo;sincronizzazione;sync;dispositivi;email;password;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Benvenuto in Horizon OS
+Comment=Accedi a Horizon Account al primo accesso
+Exec=horizon-account --welcome
+Icon=horizon-account
+NoDisplay=true
+X-KDE-autostart-phase=2

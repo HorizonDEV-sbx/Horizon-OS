@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Horizon Account
+Comment=Accesso, profilo, impostazioni sincronizzate e dispositivi
+Exec=horizon-account
+Icon=horizon-account
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-Weight=5
+X-KDE-Keywords=account,horizon,accesso,login,profilo,sincronizzazione,email,password

@@ -1,0 +1,12 @@
+[Unit]
+Description=Horizon Account (profilo, impostazioni sincronizzate, presenza)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u /usr/lib/horizon/apps/account/agent.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target
