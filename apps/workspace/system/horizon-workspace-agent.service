@@ -1,0 +1,16 @@
+[Unit]
+Description=Horizon Workspace: comandi da iPhone e Apple Watch
+Documentation=https://github.com/HorizonDEV-sbx/Horizon-Workspace
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/lib/horizon/apps/workspace/agent.py
+Restart=on-failure
+RestartSec=5
+# Niente sandbox: le app e i giochi avviati dall'agente ereditano il suo ambiente.
+# KillMode=process: fermare o riavviare l'agente non chiude le app e i giochi che ha aperto.
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target
