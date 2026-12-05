@@ -1,23 +1,25 @@
-# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store, Kinect, VR Station, Cassaforte) e profili hardware Neo
+# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store, Kinect, VR Station, Cassaforte, Workspace) e profili hardware Neo
 chroot_mount
 
 apt_install python3 python3-gi \
   python3-pyside6.qtcore python3-pyside6.qtgui python3-pyside6.qtqml python3-pyside6.qtquick \
   python3-pyside6.qtquickcontrols2 qml6-module-qtquick-controls qml6-module-qtquick-layouts \
   qml6-module-qtquick-templates qml6-module-qtqml-workerscript \
-  qml6-module-qtquick-dialogs pkexec vulkan-tools dmidecode
+  qml6-module-qtquick-dialogs pkexec vulkan-tools dmidecode \
+  playerctl libnotify-bin libglib2.0-bin   # Horizon Workspace: musica, notifiche di approvazione, avvio app
 
 AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore updater kinect vrstation vault; do
+for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace; do
   mkdir -p "$H/apps/$app"
   rsync -a --exclude system --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
 install -m644 "$AP/common/python/horizon_common.py" "$H/python/"
-chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py"
+chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py" \
+  "$H/apps/workspace/agent.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
 
 # Comandi
@@ -40,6 +42,7 @@ wrapper horizon-update-gui           /usr/lib/horizon/apps/updater/main.py
 wrapper horizon-kinect               /usr/lib/horizon/apps/kinect/main.py
 wrapper horizon-vr-station           /usr/lib/horizon/apps/vrstation/main.py
 wrapper horizon-vault                /usr/lib/horizon/apps/vault/main.py
+wrapper horizon-workspace            /usr/lib/horizon/apps/workspace/main.py
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
 ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 
@@ -77,6 +80,10 @@ in_chroot systemctl --global enable horizon-update-watch.path horizon-update-log
 # Aggiornamenti automatici (0.3.0): servizio di sistema, una volta al giorno con il PC alla corrente
 install -m644 "$AP"/updater/system/root/horizon-update-auto.{service,timer} "$CHROOT/etc/systemd/system/"
 in_chroot systemctl enable horizon-update-auto.timer
+
+# Horizon Workspace (0.3.1): agente per iPhone e Apple Watch, servizio utente nella sessione grafica
+install -m644 "$AP/workspace/system/horizon-workspace-agent.service" "$CHROOT/usr/lib/systemd/user/"
+in_chroot systemctl --global enable horizon-workspace-agent.service
 
 # Profili hardware Neo (Fase 7)
 if [[ -d "$SRC/neo" ]]; then
