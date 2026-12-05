@@ -1,3 +1,6 @@
 [submodule "tablet"]
 	path = tablet
 	url = https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet.git
+[submodule "workspace"]
+	path = workspace
+	url = https://github.com/HorizonDEV-sbx/Horizon-Workspace.git
