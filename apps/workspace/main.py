@@ -191,6 +191,12 @@ class Backend(QObject):
     def logout(self):
         self._async("POST", "/local/account/logout", {}, ok="Uscito da Horizon Account")
 
+    @Slot()
+    def openAccount(self):
+        """Horizon Account di sistema (Impostazioni → Horizon Account)."""
+        subprocess.Popen(["horizon-account"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     @Slot(str, bool)
     def decideAccount(self, did, allow):
         self._async("POST", "/local/account/decide", {"id": did, "allow": allow},

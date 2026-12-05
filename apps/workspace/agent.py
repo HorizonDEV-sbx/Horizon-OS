@@ -10,7 +10,8 @@ Gira come servizio utente (horizon-workspace-agent.service) nella sessione di Pl
   poi l'utente approva il dispositivo sul PC.
 - Horizon Account: il PC si registra sul server dell'account, pubblica il suo catalogo e riceve dal
   server le richieste firmate dei dispositivi dell'account (anche fuori casa). Ogni dispositivo
-  dell'account va approvato una volta sul PC.
+  dell'account va approvato una volta sul PC. Dalla 0.3.2 l'accesso è quello di sistema
+  (Impostazioni → Horizon Account, hzaccount): qui restano solo i dati del PC registrato e le approvazioni.
 - /local/...: solo da 127.0.0.1 e con il gettone in ~/.config/horizon-workspace/admin-token, per l'app del PC.
 
 Il PC esegue solo azioni dell'elenco pubblicato dall'utente (actions.py): mai comandi arbitrari.
@@ -32,10 +33,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, "/usr/lib/horizon/python")
+sys.path.insert(0, os.path.join(HERE, "..", "common", "python"))
 import actions  # noqa: E402
 import hwcrypto as hc  # noqa: E402
+import hzaccount as hza  # noqa: E402
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 HTTP_PORT = 47810
 DISCOVERY_PORT = 47811
 CODE_TTL = 300
@@ -181,6 +185,36 @@ class Agent:
         self.acct_dirty = threading.Event()
         self.last_devices_refresh = 0.0
         self.unknown_tried = {}
+        self.migrate_account()
+
+    # ---------- Horizon Account di sistema ----------
+
+    def migrate_account(self):
+        """Fino alla 0.3.1 l'accesso a Horizon Account stava qui: diventa l'accesso di sistema."""
+        with self.cfg.lock:
+            a = self.cfg.data["account"]
+            if a.get("token") and a.get("server"):
+                if not hza.logged_in():
+                    hza.save_session(a["server"], a.get("email", ""), a["token"], a.get("device_id", ""))
+                    log("accesso a Horizon Account spostato nelle impostazioni di sistema")
+                for k in ("server", "email", "token"):
+                    a.pop(k, None)
+                self.cfg.save()
+
+    def acct(self):
+        """Sessione di sistema (server, email, gettone) + dati del PC registrato con quella sessione."""
+        s = hza.session()
+        with self.cfg.lock:
+            a = self.cfg.data["account"]
+            if (s.get("device_id") or "") != (a.get("device_id") or ""):
+                # accesso nuovo, cambio di account o uscita: il PC registrato con l'accesso di prima non vale più
+                self.cfg.data["account"] = a = {"device_id": s["device_id"], "approved": []} if s else {}
+                self.cfg.save()
+                self.acct_devices, self.acct_pending = {}, {}
+                self.acct_state = {"online": False, "error": ""}
+                self.acct_dirty.set()
+                self.acct_wake.set()
+            return dict(a, server=s.get("server", ""), email=s.get("email", ""), token=s.get("token", ""))
 
     # ---------- catalogo ----------
 
@@ -368,7 +402,7 @@ class Agent:
     def _key_for(self, dev):
         if dev.startswith("acct:"):
             did = dev[5:]
-            acct = self.cfg["account"]
+            acct = self.acct()
             if not acct.get("pc_secret"):
                 raise ApiError(401, "no_account", "questo PC non ha Horizon Account")
             if did not in self.acct_devices and time.time() - self.unknown_tried.get(did, 0) > 10:
@@ -419,7 +453,7 @@ class Agent:
         if path == "/v1/info" and method == "GET":
             return 200, {"app": "horizon-workspace", "id": self.cfg["pc_id"], "name": self.cfg["name"],
                          "version": VERSION, "port": self.port,
-                         "account": bool(self.cfg["account"].get("pc_id"))}
+                         "account": bool(self.acct().get("pc_id"))}
         if path == "/v1/pair" and method == "POST":
             if via != "lan":
                 raise ApiError(403, "lan_only")
@@ -497,7 +531,7 @@ class Agent:
             pending = [{"id": r["id"], "name": r["name"], "kind": r["kind"]}
                        for r in self.pending.values() if r["status"] == "pending"]
             acct_pending = list(self.acct_pending.values())
-        a = self.cfg["account"]
+        a = self.acct()
         approved = a.get("approved", [])
         devices = [{"id": d["id"], "name": d["name"], "kind": d.get("kind", "phone"), "via": "code"}
                    for d in self.cfg["devices"]]
@@ -515,7 +549,7 @@ class Agent:
     # ---------- Horizon Account ----------
 
     def _api(self, method, path, body=None, token=None, server=None, timeout=15):
-        a = self.cfg["account"]
+        a = self.acct()
         url = (server or a.get("server", "")).rstrip("/") + path
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(url, data=data, method=method)
@@ -535,46 +569,23 @@ class Agent:
                 return e.code, {}
 
     def account_login(self, b):
-        server = str(b.get("server", "")).strip().rstrip("/")
-        if not server.startswith(("http://", "https://")):
-            raise ApiError(400, "bad_server", "l'indirizzo del server deve iniziare con https://")
-        email, pw = str(b.get("email", "")).strip(), str(b.get("password", ""))
+        """Accesso dall'app di Workspace (compatibilità): diventa l'accesso di sistema a Horizon Account."""
+        server, email, pw = str(b.get("server", "")).strip(), str(b.get("email", "")).strip(), str(b.get("password", ""))
         try:
             if b.get("register"):
-                st, r = self._api("POST", "/v1/auth/register", {"email": email, "password": pw}, server=server)
-                if st not in (200, 201):
-                    raise ApiError(400, r.get("error", "register_failed"), r.get("message", "registrazione non riuscita"))
-            st, r = self._api("POST", "/v1/auth/login", {"email": email, "password": pw,
-                                                         "device": {"name": self.cfg["name"], "kind": "pc"}},
-                              server=server)
-        except (urllib.error.URLError, OSError) as e:
-            raise ApiError(502, "server_unreachable", f"server non raggiungibile ({getattr(e, 'reason', e)})")
-        if st != 200:
-            raise ApiError(400, r.get("error", "login_failed"), r.get("message", "accesso non riuscito"))
-        with self.cfg.lock:
-            self.cfg.data["account"] = {"server": server, "email": email, "token": r["token"],
-                                        "device_id": r["device_id"], "approved": []}
-            self.cfg.save()
-        self.acct_state = {"online": False, "error": ""}
-        self.acct_dirty.set()
-        self.acct_wake.set()
+                hza.register(server, email, pw)
+            hza.login(server, email, pw, self.cfg["name"])
+        except hza.AccountError as e:
+            raise ApiError(502 if e.code == "unreachable" else 400, e.code, e.message)
+        self.acct()
         return {"ok": True}
 
     def account_logout(self):
-        a = self.cfg["account"]
-        if a.get("token"):
-            try:
-                self._api("POST", "/v1/auth/logout", {}, timeout=5)
-            except (urllib.error.URLError, OSError):
-                pass
-        with self.cfg.lock:
-            self.cfg.data["account"] = {}
-            self.cfg.save()
-        self.acct_devices, self.acct_pending = {}, {}
-        self.acct_state = {"online": False, "error": ""}
+        hza.logout()
+        self.acct()
 
     def refresh_account_devices(self):
-        a = self.cfg["account"]
+        a = self.acct()
         if not a.get("pc_id"):
             return
         self.last_devices_refresh = time.time()
@@ -595,9 +606,9 @@ class Agent:
     def account_sync_loop(self):
         backoff = 5
         while True:
-            a = self.cfg["account"]
+            a = self.acct()
             if not a.get("token"):
-                self.acct_wake.wait(30)
+                self.acct_wake.wait(5)      # l'accesso si fa da Horizon Account: se ne accorge entro 5 s
                 self.acct_wake.clear()
                 continue
             try:
@@ -611,7 +622,7 @@ class Agent:
                     with self.cfg.lock:
                         self.cfg.data["account"].update(pc_id=r["pc_id"], pc_secret=r["pc_secret"])
                         self.cfg.save()
-                    a = self.cfg["account"]
+                    a = self.acct()
                 st, r = self._api("PUT", f"/v1/pcs/{a['pc_id']}/state",
                                   {"name": self.cfg["name"], "catalog": self.catalog(),
                                    "lan": {"addresses": local_addresses(), "port": self.port}})
@@ -631,15 +642,14 @@ class Agent:
                 backoff = min(backoff * 2, 120)
 
     def _account_lost(self):
+        hza.clear_session()      # il server non riconosce più il gettone: l'accesso di sistema è scaduto
+        self.acct()
         self.acct_state = {"online": False, "error": "accesso scaduto: accedi di nuovo a Horizon Account"}
-        with self.cfg.lock:
-            self.cfg.data["account"].pop("token", None)
-            self.cfg.save()
 
     def account_command_loop(self):
         """Riceve dal server le richieste dei dispositivi dell'account fuori dalla rete di casa."""
         while True:
-            a = self.cfg["account"]
+            a = self.acct()
             if not (a.get("token") and a.get("pc_id")):
                 time.sleep(3)
                 continue

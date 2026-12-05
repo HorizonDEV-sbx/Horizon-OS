@@ -5,7 +5,8 @@ Avvia il server di Horizon Account (workspace/server) e l'agente del PC in modal
 vengono solo scritte nel registro), poi fa quello che fanno le app Apple:
   1. abbinamento con il codice (X25519 + prova HMAC) e approvazione sul PC;
   2. catalogo, azione, profili con richieste firmate; rifiuto di firme sbagliate, ripetizioni, azioni non pubblicate;
-  3. Horizon Account: accesso del PC e del telefono, approvazione, comandi in rete locale e tramite il server.
+  3. Horizon Account: accesso del PC e del telefono, approvazione, comandi in rete locale e tramite il server;
+  4. accesso di sistema (0.3.2): uscita da Impostazioni, accesso della 0.3.1 spostato nell'accesso di sistema.
 
   python3 tests/workspace-test.py            # porte 47910 (agente) e 18090 (server)
   python3 tests/workspace-test.py --keep     # lascia acceso tutto (per provare i simulatori)
@@ -192,6 +193,37 @@ try:
     time.sleep(1)
     st, r = signed(adev, akey, "GET", "/v1/catalog")
     check(st == 401, "dispositivo tolto dall'account non più accettato")
+
+    print("4. accesso di sistema (Horizon OS 0.3.2)")
+    sess = os.path.join(tmp, "config", "horizon-account", "session.json")
+    check(json.load(open(sess)).get("email") == "prova@example.org", "l'accesso fatto da Workspace è l'accesso di sistema")
+    os.remove(sess)        # uscita da Impostazioni → Horizon Account
+    for _ in range(40):
+        st, s = http("GET", AG + "/local/state", headers=admin)
+        if not s["account"]["logged"]:
+            break
+        time.sleep(0.25)
+    check(not s["account"]["logged"], "uscita di sistema: Workspace se ne accorge")
+    procs[1].terminate()
+    procs[1].wait()
+    st, r = http("POST", SV + "/v1/auth/login", {"email": "prova@example.org", "password": "password-di-prova",
+                                                 "device": {"name": "PC 0.3.1", "kind": "pc"}})
+    cfgp = os.path.join(tmp, "config", "horizon-workspace", "config.json")
+    c = json.load(open(cfgp))
+    c["account"] = {"server": SV, "email": "prova@example.org", "token": r["token"], "device_id": r["device_id"], "approved": []}
+    json.dump(c, open(cfgp, "w"))
+    procs[1] = subprocess.Popen([sys.executable, os.path.join(ROOT, "apps", "workspace", "agent.py"),
+                                 "--port", str(args.agent_port)], env=env,
+                                stdout=open(os.path.join(tmp, "agent2.log"), "w"), stderr=subprocess.STDOUT)
+    wait_up(AG + "/v1/info")
+    check(json.load(open(sess)).get("device_id") == r["device_id"] and "token" not in json.load(open(cfgp))["account"],
+          "accesso della 0.3.1 spostato nell'accesso di sistema")
+    for _ in range(50):
+        st, s = http("GET", AG + "/local/state", headers=admin)
+        if s["account"]["online"]:
+            break
+        time.sleep(0.2)
+    check(s["account"]["online"], "dopo l'aggiornamento il PC resta collegato all'account")
 
     print()
     print("tutto ok" if not failures else f"{failures} controlli falliti (registri in {tmp})")

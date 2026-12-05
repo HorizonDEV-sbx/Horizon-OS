@@ -346,46 +346,33 @@ ApplicationWindow {
                         SectionTitle { text: "Horizon Account" }
                         Sub { text: "Accedi con lo stesso account sul PC e sull'iPhone: i tuoi PC compaiono da soli nell'app e puoi comandarli anche fuori casa. Ogni iPhone o Apple Watch dell'account va comunque approvato una volta qui." }
                         HCard {
-                            visible: win.acct.logged === true
-                            Layout.fillWidth: true; implicitHeight: loggedCol.implicitHeight + 40
+                            Layout.fillWidth: true; implicitHeight: acctCol.implicitHeight + 40
                             ColumnLayout {
-                                id: loggedCol
+                                id: acctCol
                                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 20; spacing: 8
-                                Text { text: win.acct.email || ""; color: Theme.text; font.pixelSize: 17; font.bold: true }
-                                Text { text: win.acct.server || ""; color: Theme.dim; font.pixelSize: 13 }
                                 Text {
+                                    text: win.acct.logged === true ? (win.acct.email || "") : "Non hai fatto l'accesso"
+                                    color: Theme.text; font.pixelSize: 17; font.bold: true
+                                }
+                                Text { visible: win.acct.logged === true; text: win.acct.server || ""; color: Theme.dim; font.pixelSize: 13 }
+                                Text {
+                                    visible: win.acct.logged === true
                                     text: win.acct.online ? "● Collegato: comandi anche fuori casa" : "● " + (win.acct.error || "Collegamento in corso…")
                                     color: win.acct.online ? Theme.ok : Theme.warn; font.pixelSize: 14
                                     wrapMode: Text.WordWrap; Layout.fillWidth: true
                                 }
-                                HButton { text: "Esci"; primary: false; onClicked: backend.logout() }
-                            }
-                        }
-                        HCard {
-                            visible: win.acct.logged !== true
-                            Layout.fillWidth: true; implicitHeight: loginCol.implicitHeight + 40
-                            ColumnLayout {
-                                id: loginCol
-                                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 20; spacing: 10
-                                Text { text: "Server di Horizon Account"; color: Theme.sub; font.pixelSize: 13 }
-                                Field { id: server; placeholderText: "https://account.esempio.it"; text: (st.account || {}).server || "" }
-                                Text { text: "Email e password"; color: Theme.sub; font.pixelSize: 13 }
-                                Field { id: email; placeholderText: "Email"; text: (st.account || {}).email || "" }
-                                Field { id: pw; placeholderText: "Password (almeno 8 caratteri per un nuovo account)"; echoMode: TextInput.Password; onAccepted: loginBtn.clicked() }
-                                CheckBox {
-                                    id: reg
-                                    text: "Crea un nuovo account"
-                                    contentItem: Text { text: reg.text; color: Theme.text; font.pixelSize: 14; leftPadding: reg.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
+                                Sub {
+                                    visible: win.acct.logged !== true
+                                    text: "Horizon Account è l'account di tutto Horizon OS: accedi una volta e lo usano Workspace, Kinect, la Cassaforte e la sincronizzazione delle impostazioni."
                                 }
                                 HButton {
-                                    id: loginBtn
-                                    text: reg.checked ? "Crea account e accedi" : "Accedi"
-                                    enabled: server.text.length > 0 && email.text.length > 0 && pw.text.length > 0
-                                    onClicked: { backend.login(server.text, email.text, pw.text, reg.checked); pw.text = "" }
+                                    text: win.acct.logged === true ? "Gestisci in Horizon Account" : "Accedi con Horizon Account"
+                                    primary: win.acct.logged !== true
+                                    onClicked: backend.openAccount()
                                 }
                             }
                         }
-                        Sub { text: "Il server di Horizon Account lo ospiti tu (un piccolo programma, vedi le istruzioni di Horizon Workspace). Usa sempre un indirizzo https:// se il server è raggiungibile da Internet." }
+                        Sub { text: "L'accesso, l'uscita e il server si scelgono in Impostazioni → Sistema → Horizon Account." }
                     }
                 }
             }
