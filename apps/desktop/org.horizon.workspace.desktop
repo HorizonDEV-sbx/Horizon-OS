@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Horizon Workspace
+GenericName=Comanda il PC da iPhone e Apple Watch
+Comment=Abbina iPhone e Apple Watch, scegli le azioni e i profili dei widget
+Exec=horizon-workspace
+Icon=horizon-workspace
+Categories=System;Utility;
+Keywords=iphone;apple;watch;widget;telecomando;remoto;comandi;profili;account;
