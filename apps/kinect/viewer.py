@@ -1,11 +1,14 @@
 """Horizon Kinect, modalità "Guarda un PC": trova gli altri PC Horizon con Kinect acceso e ne mostra lo schermo.
 
 - Finder: chiede "HZK?" in broadcast sulla porta UDP 47800 (la stessa del tablet); i PC con Kinect acceso
-  rispondono con nome, porta e risoluzione.
+  rispondono con nome, porta e risoluzione. Con Horizon Account (0.3.2) chiede anche, direttamente, ai PC
+  dell'account che hanno Kinect acceso (utile quando il broadcast non passa, es. reti diverse o Wi-Fi ospiti).
 - RfbView: elemento QML che disegna lo schermo remoto (rfb.py) e manda mouse e tastiera all'altro PC.
 """
 import json
+import os
 import socket
+import sys
 import threading
 import time
 
@@ -15,7 +18,12 @@ from PySide6.QtQuick import QQuickPaintedItem
 
 import rfb
 
+sys.path.insert(0, "/usr/lib/horizon/python")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common", "python"))
+import hzaccount as hza  # noqa: E402
+
 DISCOVERY_PORT = 47800
+ACCOUNT_EVERY = 10          # secondi tra una domanda e l'altra al server dell'account
 
 
 # ---------------------------------------------------------------- ricerca dei PC
@@ -30,6 +38,7 @@ class Finder(QObject):
         self._stop = threading.Event()
         self._sock = None
         self._running = False
+        self._acct_hosts = set()  # indirizzi dei PC dell'account con Kinect acceso
 
     @Property(str, notify=changed)
     def pcs(self):
@@ -83,6 +92,9 @@ class Finder(QObject):
                     pass
                 last = now
                 self.changed.emit()       # toglie i PC che non rispondono più
+            if now - getattr(self, "_acct_last", 0) >= ACCOUNT_EVERY and hza.logged_in():
+                self._acct_last = now
+                threading.Thread(target=self._ask_account, args=(sock,), daemon=True).start()
             try:
                 data, addr = sock.recvfrom(1024)
                 info = json.loads(data.decode("utf-8", "replace"))
@@ -96,11 +108,31 @@ class Finder(QObject):
                 isnew = addr[0] not in self._pcs
                 self._pcs[addr[0]] = {"name": str(info.get("name") or addr[0]), "port": int(info.get("port") or 5900),
                                       "w": int(info.get("w") or 0), "h": int(info.get("h") or 0),
-                                      "seen": time.monotonic()}
+                                      "account": addr[0] in self._acct_hosts, "seen": time.monotonic()}
             if isnew:
                 self.changed.emit()
         self._sock = None
         sock.close()
+
+    def _ask_account(self, sock):
+        """PC dell'account con Kinect acceso (da horizon-account-agent): domanda diretta ai loro indirizzi."""
+        try:
+            devices = hza.presence()
+        except hza.AccountError:
+            return
+        hosts = set()
+        for d in devices:
+            k = (d.get("services") or {}).get("kinect")
+            if d.get("this") or not d.get("online") or not isinstance(k, dict):
+                continue
+            for a in k.get("addresses") or []:
+                hosts.add(str(a))
+        self._acct_hosts = hosts
+        for h in hosts:
+            try:
+                sock.sendto(b"HZK?", (h, DISCOVERY_PORT))
+            except OSError:
+                pass
 
 
 # ---------------------------------------------------------------- tastiera: Qt → keysym X11

@@ -133,7 +133,7 @@ ApplicationWindow {
                                     ColumnLayout {
                                         spacing: 2; Layout.fillWidth: true
                                         Text { text: modelData.name; color: Theme.text; font.pixelSize: 15; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
-                                        Text { text: modelData.host + (modelData.w ? "  ·  " + modelData.w + " × " + modelData.h : ""); color: Theme.dim; font.pixelSize: 12 }
+                                        Text { text: modelData.host + (modelData.w ? "  ·  " + modelData.w + " × " + modelData.h : "") + (modelData.account ? "  ·  dal tuo Horizon Account" : ""); color: Theme.dim; font.pixelSize: 12 }
                                     }
                                     HButton {
                                         text: "Collega"; primary: win.pick !== modelData.host

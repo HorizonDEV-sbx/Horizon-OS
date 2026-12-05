@@ -6,6 +6,9 @@ protocollo VNC, protetto da un codice di 6 cifre. L'app Horizon Kinect del table
 ogni 2 secondi il PC annuncia sulla porta UDP 47800 nome, porta e risoluzione, e risponde alle
 richieste "HZK?" del tablet (utile quando il broadcast non passa, es. reti ospiti).
 
+Con Horizon Account (0.3.2) gli altri PC dell'account trovano questo schermo anche quando il broadcast
+non passa: l'app lo annuncia tramite horizon-account-agent (indirizzo e porta, mai il codice).
+
 Dalla 0.3.0 anche tra PC: "Guarda un PC" trova gli altri PC Horizon con Kinect acceso e ne mostra lo
 schermo in una finestra (viewer.py, rfb.py). Con "Duplica lo schermo" lo schermo virtuale ripete quello
 principale (kscreen-doctor), così l'altro PC vede esattamente questo schermo.
@@ -30,6 +33,7 @@ from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType  # noqa: E402
 
 from horizon_common import setup_qml_engine  # noqa: E402
+import hzaccount as hza  # noqa: E402
 import viewer  # noqa: E402
 
 DISCOVERY_PORT = 47800
@@ -197,6 +201,10 @@ class Backend(QObject):
         self._ann = Announcer({"app": "horizon-kinect", "v": 1, "name": socket.gethostname(),
                                "port": VNC_PORT, "w": r["w"], "h": r["h"]})
         self._ann.start()
+        # Horizon Account: gli altri PC dell'account trovano questo schermo anche senza broadcast
+        # (solo indirizzo e porta: il codice di 8 cifre resta da leggere su questo PC)
+        hza.announce("kinect", {"name": socket.gethostname(), "port": VNC_PORT, "addresses": local_addresses(),
+                                "w": r["w"], "h": r["h"]})
         QTimer.singleShot(1500, self._started)
         # Sicurezza: senza nessun dispositivo collegato lo schermo virtuale si spegne dopo 10 minuti
         self._watch = QTimer(self)
@@ -259,6 +267,7 @@ class Backend(QObject):
         failed = self._state == "starting" or (code != 0 and self._state != "off")
         if self._ann:
             self._ann.stop.set()
+        hza.announce("kinect", None)
         self._proc, self._ann = None, None
         self._state, self._code, self._clients = "off", "", 0
         self.changed.emit()
