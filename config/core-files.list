@@ -33,3 +33,5 @@ etc/skel/Aggiornamenti
 !usr/share/horizon/overrides*
 usr/share/aurorae/themes/Horizon
 etc/xdg/mimeapps.list
+usr/share/plasma/systemsettings/externalmodules/horizon-account-settings.desktop
+etc/xdg/autostart/horizon-account-welcome.desktop

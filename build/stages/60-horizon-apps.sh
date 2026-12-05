@@ -1,4 +1,4 @@
-# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store, Kinect, VR Station, Cassaforte, Workspace) e profili hardware Neo
+# Stage 60: app di Horizon OS (Specsheet, Neo Diagnostics, App Store, Kinect, VR Station, Cassaforte, Workspace, Horizon Account) e profili hardware Neo
 chroot_mount
 
 apt_install python3 python3-gi \
@@ -12,14 +12,14 @@ AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace; do
+for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace account; do
   mkdir -p "$H/apps/$app"
   rsync -a --exclude system --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
-install -m644 "$AP/common/python/horizon_common.py" "$H/python/"
+install -m644 "$AP/common/python/horizon_common.py" "$AP/common/python/hzaccount.py" "$H/python/"
 chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py" \
-  "$H/apps/workspace/agent.py"
+  "$H/apps/workspace/agent.py" "$H/apps/account/agent.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
 
 # Comandi
@@ -43,6 +43,7 @@ wrapper horizon-kinect               /usr/lib/horizon/apps/kinect/main.py
 wrapper horizon-vr-station           /usr/lib/horizon/apps/vrstation/main.py
 wrapper horizon-vault                /usr/lib/horizon/apps/vault/main.py
 wrapper horizon-workspace            /usr/lib/horizon/apps/workspace/main.py
+wrapper horizon-account              /usr/lib/horizon/apps/account/main.py
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
 ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 
@@ -84,6 +85,16 @@ in_chroot systemctl enable horizon-update-auto.timer
 # Horizon Workspace (0.3.1): agente per iPhone e Apple Watch, servizio utente nella sessione grafica
 install -m644 "$AP/workspace/system/horizon-workspace-agent.service" "$CHROOT/usr/lib/systemd/user/"
 in_chroot systemctl --global enable horizon-workspace-agent.service
+
+# Horizon Account (0.3.2): account di sistema. Servizio utente (profilo, impostazioni sincronizzate, presenza),
+# voce in Impostazioni → Sistema (modulo esterno di systemsettings), benvenuto al primo accesso,
+# server predefinito (vuoto finché non c'è un server Horizon unico)
+install -m644 "$AP/account/system/horizon-account-agent.service" "$CHROOT/usr/lib/systemd/user/"
+in_chroot systemctl --global enable horizon-account-agent.service
+mkdir -p "$CHROOT/usr/share/plasma/systemsettings/externalmodules" "$CHROOT/etc/xdg/autostart" "$CHROOT/usr/share/horizon"
+install -m644 "$AP/account/system/horizon-account-settings.desktop" "$CHROOT/usr/share/plasma/systemsettings/externalmodules/"
+install -m644 "$AP/account/system/horizon-account-welcome.desktop" "$CHROOT/etc/xdg/autostart/"
+install -m644 "$SRC/config/account.conf" "$CHROOT/usr/share/horizon/account.conf"
 
 # Profili hardware Neo (Fase 7)
 if [[ -d "$SRC/neo" ]]; then
