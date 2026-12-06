@@ -1,12 +1,14 @@
 """Client RFB (VNC) minimo per guardare lo schermo di un altro PC Horizon (Horizon Kinect → "Guarda un PC").
 
-Stesso protocollo delle app Horizon Kinect per Android, Mac e Windows (Rfb.java), ma con le codifiche
-Zlib, CopyRect e Raw: in Python i pixel si copiano a righe intere, senza cicli pixel per pixel.
+Stesso protocollo delle app Horizon Kinect per Android, Mac e Windows (Rfb.java): Tight con JPEG (se c'è
+un decodificatore, vedi Rfb.jpeg), altrimenti Zlib, CopyRect e Raw. In Python i pixel si copiano a righe
+intere o a fette di bytearray, senza cicli pixel per pixel.
 Formato dei pixel: 32 bit little endian BGRX, cioè QImage.Format_RGB32.
 """
 import socket
 import struct
 import threading
+import time
 import zlib
 
 # ---------------------------------------------------------------- DES (solo per l'autenticazione VNC)
@@ -75,28 +77,98 @@ class AuthError(Exception):
     pass
 
 
-class Rfb:
-    """connect() poi loop(on_update) in un thread. fb è un bytearray BGRX di width*height*4 byte."""
+# Per ogni bit (dal più alto) la tabella byte -> 0/1: espande le immagini a due colori con bytes.translate
+_BITS = [bytes((b >> (7 - k)) & 1 for b in range(256)) for k in range(8)]
+
+
+class Pace:
+    """Qualità delle immagini in base alla rete (come Pace.java): se un'immagine grande ci mette troppo ad
+    arrivare la qualità JPEG scende, se la rete va veloce risale; le zone arrivate a qualità ridotta si
+    richiedono di nuovo, nitide, appena lo schermo si ferma."""
+    LEVELS = (7, 4, 1)                     # qualità JPEG di VNC (0-9): 86, 62 e 29 su 100
+    BIG, SLOW, FAST, STILL = 50_000, 0.045, 0.015, 0.3
 
     def __init__(self):
-        self.sock = None
+        self.idx, self.skip, self.stale, self.fast = 0, 1, 0, 0
+        self.last_big = 0.0
+        self.zone = None                   # x1, y1, x2, y2 da rifare nitida
+
+    @property
+    def quality(self):
+        return self.LEVELS[self.idx]
+
+    def reset(self):
+        self.zone, self.skip = None, 2
+
+    def rect(self, x, y, w, h):
+        if not (self.idx or self.stale):
+            return
+        a = self.zone or (x, y, x + w, y + h)
+        self.zone = (min(a[0], x), min(a[1], y), max(a[2], x + w), max(a[3], y + h))
+
+    def done(self, size, wait, now):
+        """Fine di un aggiornamento: byte ricevuti e secondi ad aspettarli. True = qualità cambiata."""
+        if self.stale:
+            self.stale -= 1
+        if size < self.BIG:
+            return False
+        self.last_big = now
+        if self.skip:                      # già in viaggio quando la qualità è cambiata
+            self.skip -= 1
+            return False
+        if wait > self.SLOW:
+            self.fast = 0
+            if self.idx == len(self.LEVELS) - 1:
+                return False
+            self.idx += 1
+            self.skip = 2
+            return True
+        self.fast = self.fast + 1 if wait < self.FAST else 0
+        if not self.idx or self.fast < 20:
+            return False
+        self.idx -= 1
+        self.fast, self.skip, self.stale = 0, 2, 2
+        return True
+
+    def refresh(self, now):
+        """Zona da richiedere a qualità piena (che torna quella corrente), o None."""
+        z = self.zone
+        if z is None or (self.idx or self.stale) and now - self.last_big < self.STILL:
+            return None
+        self.idx = self.stale = self.fast = 0
+        self.reset()
+        return z
+
+
+class Rfb:
+    """connect() poi loop(on_update) in un thread. fb è un bytearray BGRX di width*height*4 byte.
+
+    jpeg: funzione (bytes) -> (pixel BGRX, byte per riga, larghezza, altezza); senza, niente codifica Tight.
+    """
+    def __init__(self, jpeg=None):
+        self.jpeg = jpeg
+        self.sock = self._in = None
         self.width = self.height = 0
         self.name = ""
         self.fb = bytearray()
         self.lock = threading.Lock()       # fb e dimensioni (il disegno legge, il thread scrive)
         self._send = threading.Lock()
         self._z = zlib.decompressobj()
+        self.pace = Pace()
+        self._pace_lock = threading.Lock()
+        self._rx = self._wait = 0              # byte e secondi di attesa dell'aggiornamento in corso
+        self._tz = [zlib.decompressobj() for _ in range(4)]
         self.closed = False
 
     # --- lettura ---
     def _read(self, n):
-        buf = bytearray()
-        while len(buf) < n:
-            chunk = self.sock.recv(min(n - len(buf), 1 << 20))
-            if not chunk:
-                raise ConnectionError("connessione chiusa dall'altro PC")
-            buf += chunk
-        return bytes(buf)
+        t = time.monotonic()
+        data = self._in.read(n)
+        self._wait += time.monotonic() - t
+        self._rx += n
+        if len(data) < n:
+            raise ConnectionError("connessione chiusa dall'altro PC")
+        return data
 
     def _u8(self):
         return self._read(1)[0]
@@ -117,6 +189,7 @@ class Rfb:
     def connect(self, host, port, password, timeout=6):
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self._in = self.sock.makefile("rb", buffering=1 << 18)
         ver = self._read(12)
         if not ver.startswith(b"RFB "):
             raise ConnectionError("non è un PC con Horizon Kinect")
@@ -146,15 +219,31 @@ class Rfb:
         self.width, self.height = self._u16(), self._u16()
         self._read(16)
         self.name = self._read(self._u32()).decode("utf-8", "replace")
-        self.fb = bytearray(self.width * self.height * 4)
+        self.fb = bytearray(b"\0\0\0\xff") * (self.width * self.height)
         # SetPixelFormat: 32 bpp, profondità 24, little endian, colore vero, R<<16 G<<8 B
         self._write(bytes([0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0]))
-        enc = [6, 1, 0, -223]                        # Zlib, CopyRect, Raw, DesktopSize
-        self._write(struct.pack(">BBH", 2, 0, len(enc)) + b"".join(struct.pack(">i", e) for e in enc))
+        self._encodings()
         self.request(False)
 
-    def request(self, incremental=True):
-        self._write(struct.pack(">BBHHHH", 3, 1 if incremental else 0, 0, 0, self.width, self.height))
+    def _encodings(self):
+        enc = [6, 1, 0, -223]                        # Zlib, CopyRect, Raw, DesktopSize
+        if self.jpeg:                                # Tight, qualità JPEG, compressione veloce, LastRect
+            enc = [7] + enc + [-32 + self.pace.quality, -256 + 1, -224]
+        self._write(struct.pack(">BBH", 2, 0, len(enc)) + b"".join(struct.pack(">i", e) for e in enc))
+
+    def request(self, incremental=True, zone=None):
+        x1, y1, x2, y2 = zone or (0, 0, self.width, self.height)
+        self._write(struct.pack(">BBHHHH", 3, 1 if incremental else 0, x1, y1, x2 - x1, y2 - y1))
+
+    def tick(self):
+        """Da chiamare spesso (RfbView, ogni 16 ms): a schermo fermo richiede nitide le zone che non lo sono."""
+        if self.pace.zone is None or self.closed:
+            return
+        with self._pace_lock:
+            zone = self.pace.refresh(time.monotonic())
+            if zone:
+                self._encodings()
+                self.request(False, zone)
 
     def pointer(self, buttons, x, y):
         x = max(0, min(self.width - 1, int(x)))
@@ -180,8 +269,16 @@ class Rfb:
         while not self.closed:
             t = self._u8()
             if t == 0:
-                self._update(on_update, on_resize)
+                # La prossima immagine si chiede subito: il PC la prepara mentre qui si disegna questa
                 self.request(True)
+                self._rx = self._wait = 0
+                resized = self._update(on_update, on_resize)
+                with self._pace_lock:
+                    if resized:
+                        self.pace.reset()
+                        self.request(False)           # nuova risoluzione: serve lo schermo intero
+                    if self.jpeg and self.pace.done(self._rx, self._wait, time.monotonic()):
+                        self._encodings()
             elif t == 1:                              # mappa colori (non usata)
                 self._read(3)
                 self._read(6 * self._u16())
@@ -195,20 +292,26 @@ class Rfb:
 
     def _update(self, on_update, on_resize):
         self._read(1)
-        for _ in range(self._u16()):
+        resized = done = False
+        for _ in range(self._u16()):                  # 65535 = numero non noto, finisce con LastRect
             x, y, w, h, enc = struct.unpack(">HHHHi", self._read(12))
+            if enc == -224:
+                break
             if enc == -223:
+                resized = True
                 with self.lock:
                     self.width, self.height = w, h
-                    self.fb = bytearray(w * h * 4)
+                    self.fb = bytearray(b"\0\0\0\xff") * (w * h)
                 if on_resize:
                     on_resize(w, h)
                 continue
             if enc == 0:
-                self._blit(x, y, w, h, self._read(w * h * 4))
+                self._blit(x, y, w, h, self._opaque(self._read(w * h * 4)))
+            elif enc == 7:
+                self._tight(x, y, w, h)
             elif enc == 6:
                 data = self._z.decompress(self._read(self._u32()))
-                self._blit(x, y, w, h, data)
+                self._blit(x, y, w, h, self._opaque(data))
             elif enc == 1:
                 sx, sy = self._u16(), self._u16()
                 with self.lock:
@@ -219,16 +322,102 @@ class Rfb:
                         self.fb[o:o + row] = r
             else:
                 raise ConnectionError(f"codifica VNC non supportata: {enc}")
-            on_update(x, y, w, h)
+            if w and h:
+                with self._pace_lock:
+                    self.pace.rect(x, y, w, h)
+            done = True
+        if done:
+            on_update()                               # un solo disegno per immagine
+        return resized
 
-    def _blit(self, x, y, w, h, data):
-        if len(data) < w * h * 4:
+    @staticmethod
+    def _opaque(data):
+        """Format_RGB32 vuole 0xffRRGGBB: con Raw e Zlib il server manda il quarto byte a 0."""
+        data = bytearray(data)
+        data[3::4] = b"\xff" * (len(data) // 4)
+        return data
+
+    def _compact(self):
+        """Lunghezza di Tight: 1-3 byte, 7 bit alla volta."""
+        b = self._u8()
+        n = b & 0x7F
+        if b & 0x80:
+            b = self._u8()
+            n |= (b & 0x7F) << 7
+            if b & 0x80:
+                n |= self._u8() << 14
+        return n
+
+    def _tight(self, x, y, w, h):
+        ctl = self._u8()
+        for i in range(4):
+            if ctl >> i & 1:
+                self._tz[i] = zlib.decompressobj()
+        kind = ctl >> 4
+        if kind == 8:                                 # un solo colore
+            r, g, b = self._read(3)
+            self._blit(x, y, w, h, bytes((b, g, r, 255)) * (w * h))
+            return
+        if kind == 9:
+            data, stride, jw, jh = self.jpeg(self._read(self._compact()))
+            if jw < w or jh < h:
+                raise ConnectionError("immagine JPEG non valida")
+            self._blit(x, y, w, h, data, stride)
+            return
+        if kind > 7:
+            raise ConnectionError(f"codifica Tight non supportata: {kind}")
+        pal, row = None, w * 3
+        if kind & 4:
+            flt = self._u8()
+            if flt == 1:
+                n = self._u8() + 1
+                pal = self._read(n * 3)
+                row = (w + 7) // 8 if n == 2 else w
+            elif flt != 0:
+                raise ConnectionError(f"filtro Tight non supportato: {flt}")
+        size = row * h
+        if size < 12:
+            data = self._read(size)
+        else:
+            data = self._tz[kind & 3].decompress(self._read(self._compact()))
+        if len(data) < size:
+            raise ConnectionError("dati dell'immagine incompleti")
+        data = data[:size]
+        if pal is None:
+            out = bytearray(b"\xff") * (w * h * 4)
+            for c in range(3):                        # R, G, B -> B, G, R
+                out[2 - c::4] = data[c::3]
+            self._blit(x, y, w, h, out)
+            return
+        pw = w
+        if len(pal) == 6:                             # due colori: un bit per pixel, righe di byte interi
+            pw = row * 8
+            idx = bytearray(pw * h)
+            for k in range(8):
+                idx[k::8] = data.translate(_BITS[k])
+            data = idx
+        out = bytearray(b"\xff") * (pw * h * 4)
+        for c in range(3):
+            out[2 - c::4] = data.translate(pal[c::3].ljust(256, b"\0"))
+        self._blit(x, y, w, h, out, pw * 4)
+
+    def _blit(self, x, y, w, h, data, src=0):
+        """src: byte per riga di data (0 = w * 4)."""
+        row = w * 4
+        src = src or row
+        if len(data) < src * (h - 1) + row:
             raise ConnectionError("dati dell'immagine incompleti")
         with self.lock:
-            stride, row = self.width * 4, w * 4
-            if x == 0 and w == self.width:
-                self.fb[y * stride:(y + h) * stride] = data[:h * row]
-            else:
-                for j in range(h):
-                    o = (y + j) * stride + x * 4
-                    self.fb[o:o + row] = data[j * row:(j + 1) * row]
+            stride = self.width * 4
+            if x + w > self.width or y + h > self.height:
+                raise ConnectionError("immagine fuori dallo schermo")
+            if row == stride == src:
+                self.fb[y * stride:(y + h) * stride] = memoryview(data)[:h * row]
+                return
+            data = memoryview(data)
+            fb = memoryview(self.fb)
+            o, i = y * stride + x * 4, 0
+            for _ in range(h):
+                fb[o:o + row] = data[i:i + row]
+                o += stride
+                i += src

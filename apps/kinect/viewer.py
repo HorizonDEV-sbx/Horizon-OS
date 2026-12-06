@@ -165,6 +165,15 @@ def keysym(event):
 
 
 # ---------------------------------------------------------------- vista dello schermo remoto
+def decode_jpeg(data):
+    img = QImage.fromData(data, "JPG")
+    if img.isNull():
+        raise ConnectionError("immagine JPEG non valida")
+    if img.format() != QImage.Format_RGB32:
+        img = img.convertToFormat(QImage.Format_RGB32)
+    return bytes(img.constBits()), img.bytesPerLine(), img.width(), img.height()   # copia: img muore qui
+
+
 class RfbView(QQuickPaintedItem):
     linkChanged = Signal()
     failed = Signal(str)
@@ -176,7 +185,6 @@ class RfbView(QQuickPaintedItem):
         self._rfb = None
         self._state, self._title = "off", ""      # off | connecting | on
         self._dirty = False
-        self._opaque = b""
         self._buttons = 0
         self._pressed = {}
         self.setAcceptedMouseButtons(Qt.AllButtons)
@@ -214,7 +222,7 @@ class RfbView(QQuickPaintedItem):
     def connectTo(self, host, port, code):
         self.disconnect()
         self._setState("connecting", host)
-        r = rfb.Rfb()
+        r = rfb.Rfb(decode_jpeg)
         self._rfb = r
 
         def work():
@@ -262,6 +270,11 @@ class RfbView(QQuickPaintedItem):
         if self._dirty:
             self._dirty = False
             self.update()
+        if self._rfb is not None:
+            try:
+                self._rfb.tick()
+            except OSError:
+                pass                         # collegamento chiuso: se ne accorge il thread di rete
 
     # --- disegno ---
     def _area(self):
@@ -279,12 +292,8 @@ class RfbView(QQuickPaintedItem):
         rect, _ = a
         r = self._rfb
         with r.lock:
-            data = bytearray(r.fb)   # QImage non copia i byte: data deve restare viva finché si disegna
+            data = bytes(r.fb)       # QImage non copia i byte: data deve restare viva finché si disegna
             w, h = r.width, r.height
-        if len(self._opaque) != w * h:
-            self._opaque = b"\xff" * (w * h)
-        data[3::4] = self._opaque    # Format_RGB32 vuole 0xffRRGGBB: il server manda il quarto byte a 0
-        data = bytes(data)
         img = QImage(data, w, h, w * 4, QImage.Format_RGB32)
         painter.setRenderHint(QPainter.SmoothPixmapTransform, rect.width() < w)
         painter.drawImage(rect, img)
