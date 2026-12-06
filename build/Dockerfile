@@ -11,6 +11,7 @@ RUN sed -i 's/^Components: main$/Components: main restricted universe multiverse
       ovmf rsync zstd file \
       librsvg2-bin fonts-dejavu-core python3-minimal \
       apt-utils openssl python3-pil \
+      gcc libc6-dev libvncserver-dev \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

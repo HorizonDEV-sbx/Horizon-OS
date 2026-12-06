@@ -14,13 +14,23 @@ rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
 for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace account; do
   mkdir -p "$H/apps/$app"
-  rsync -a --exclude system --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
+  rsync -a --exclude system --exclude fast --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
 install -m644 "$AP/common/python/horizon_common.py" "$AP/common/python/hzaccount.py" "$H/python/"
 chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py" \
   "$H/apps/workspace/agent.py" "$H/apps/account/agent.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
+
+# Horizon Kinect: libreria che toglie le attese di krfb-virtualmonitor (LD_PRELOAD, solo per quel programma)
+mkdir -p "$H/lib"
+gcc -O2 -Wall -Werror -shared -fPIC -o "$H/lib/kinect-fast.so" "$AP/kinect/fast/kinect-fast.c"
+strip "$H/lib/kinect-fast.so"
+for sym in rfbGetScreen rfbMarkRectAsModified rfbProcessNewConnection rfbUpdateClient \
+           _ZN6QTimer5startENSt6chrono8durationIlSt5ratioILl1ELl1000EEEE; do
+  nm -D --undefined-only "$CHROOT/usr/bin/krfb-virtualmonitor" | grep -qw "$sym" \
+    || die "krfb-virtualmonitor non usa più $sym: Kinect tornerebbe lento (apps/kinect/fast/kinect-fast.c)"
+done
 
 # Comandi
 B=$CHROOT/usr/bin

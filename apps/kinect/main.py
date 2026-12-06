@@ -28,7 +28,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, "/usr/lib/horizon/python")
 sys.path.insert(0, os.path.join(HERE, "..", "common", "python"))
 
-from PySide6.QtCore import Property, QObject, QProcess, QTimer, Signal, Slot  # noqa: E402
+from PySide6.QtCore import Property, QObject, QProcess, QProcessEnvironment, QTimer, Signal, Slot  # noqa: E402
 from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType  # noqa: E402
 
@@ -40,6 +40,7 @@ DISCOVERY_PORT = 47800
 VNC_PORT = 5900
 IDLE_STOP = 600            # secondi senza dispositivi collegati prima di spegnere lo schermo virtuale
 MONITOR = "krfb-virtualmonitor"
+FAST = "/usr/lib/horizon/lib/kinect-fast.so"     # toglie le attese di krfb (apps/kinect/fast/kinect-fast.c)
 RESOLUTIONS = [
     {"label": "Lenovo Tab M10 FHD Plus (1920 × 1200)", "w": 1920, "h": 1200},
     {"label": "Tablet HD (1280 × 800)", "w": 1280, "h": 800},
@@ -196,6 +197,10 @@ class Backend(QObject):
         self._proc.setProcessChannelMode(QProcess.MergedChannels)
         self._proc.readyReadStandardOutput.connect(self._output)
         self._proc.finished.connect(self._finished)
+        if os.path.exists(FAST):
+            env = QProcessEnvironment.systemEnvironment()
+            env.insert("LD_PRELOAD", FAST)
+            self._proc.setProcessEnvironment(env)
         self._proc.start(MONITOR, ["--name", "Horizon Kinect", "--resolution", f"{r['w']}x{r['h']}",
                                    "--password", self._code, "--port", str(VNC_PORT)])
         self._ann = Announcer({"app": "horizon-kinect", "v": 1, "name": socket.gethostname(),
