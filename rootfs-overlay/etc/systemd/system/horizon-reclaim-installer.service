@@ -1,0 +1,12 @@
+[Unit]
+Description=Horizon OS: recupera lo spazio usato dal programma di installazione
+ConditionPathExists=/dev/disk/by-partlabel/HZ_INSTALLER
+ConditionPathExists=!/cdrom/casper
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/horizon/reclaim-installer
+
+[Install]
+WantedBy=multi-user.target

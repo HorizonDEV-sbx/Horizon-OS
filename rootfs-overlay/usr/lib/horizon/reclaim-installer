@@ -1,0 +1,34 @@
+#!/bin/bash
+# Dopo una reinstallazione fatta con Horizon Recovery: toglie la partizione del programma di installazione
+# (HZ_INSTALLER, solo se contiene la ISO di Horizon OS) e restituisce lo spazio alla partizione di sistema.
+set -u
+log() { echo "reclaim-installer: $*"; }
+P=$(readlink -f /dev/disk/by-partlabel/HZ_INSTALLER) || exit 0
+[[ -b $P ]] || exit 0
+root=$(findmnt -nvo SOURCE /); root=${root%%[*}
+disk=/dev/$(lsblk -no PKNAME "$P" | head -1)
+[[ -b $root && $disk == "/dev/$(lsblk -no PKNAME "$root" | head -1)" ]] || { log "su un altro disco: non tocco niente"; exit 0; }
+[[ $(blkid -p -o value -s TYPE "$P") == iso9660 && $(blkid -p -o value -s LABEL "$P") == HORIZON* ]] || { log "non è il programma di Horizon OS"; exit 0; }
+findmnt -n "$P" >/dev/null && { log "in uso"; exit 0; }
+num() { cat "/sys/class/block/$(basename "$1")/partition"; }
+start() { cat "/sys/class/block/$(basename "$1")/start"; }
+size() { cat "/sys/class/block/$(basename "$1")/size"; }
+gap=$(( $(start "$P") - $(start "$root") - $(size "$root") ))
+sfdisk -q --no-reread --delete "$disk" "$(num "$P")" || exit 1
+partx -d --nr "$(num "$P")" "$disk" 2>/dev/null
+log "partizione tolta"
+if (( gap >= 0 && gap <= 4096 )); then            # è subito dopo la partizione di sistema: la allarga
+  echo ", +" | sfdisk -q --no-reread -N "$(num "$root")" "$disk" && partx -u "$disk"
+  case $(findmnt -no FSTYPE /) in
+    ext4) resize2fs "$root" ;;
+    btrfs) btrfs filesystem resize max / ;;
+    xfs) xfs_growfs / ;;
+  esac
+fi
+# voci di avvio della Recovery
+if [[ -d /sys/firmware/efi ]]; then
+  for b in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? Horizon Recovery.*/\1/p'); do efibootmgr -q -b "$b" -B; done
+  head -1 /boot/efi/boot/grub/grub.cfg 2>/dev/null | grep -q '^# Horizon Recovery' && rm -f /boot/efi/boot/grub/grub.cfg
+  rm -rf /boot/efi/EFI/horizon-recovery
+fi
+exit 0

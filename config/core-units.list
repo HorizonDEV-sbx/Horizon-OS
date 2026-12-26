@@ -7,3 +7,4 @@ user horizon-update-watch.path
 user horizon-update-login.service
 user horizon-workspace-agent.service
 user horizon-account-agent.service
+horizon-reclaim-installer.service

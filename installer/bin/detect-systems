@@ -30,7 +30,7 @@ def sh(*args, timeout=60):
 
 def blockdevs():
     sh("vgchange", "-ay", timeout=60)          # volumi LVM (es. Ubuntu con LVM)
-    data = json.loads(sh("lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,FSTYPE,UUID,SIZE,MODEL,PKNAME,MOUNTPOINT,LABEL,RM") or "{}")
+    data = json.loads(sh("lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,FSTYPE,UUID,SIZE,MODEL,PKNAME,MOUNTPOINT,LABEL,PARTLABEL,RM") or "{}")
     out = []
 
     def walk(nodes, disk=None):
@@ -52,13 +52,15 @@ def blockdevs():
 
 
 def live_disks(devs):
-    """Il disco della ISO/chiavetta da cui gira l'installer: non si tocca."""
+    """Il disco della ISO/chiavetta da cui gira l'installer: non si tocca. Se invece l'installer parte da una
+    partizione preparata da Horizon Recovery (HZ_INSTALLER) il disco è quello del PC: resta fra le scelte."""
     src = ""
     for line in open("/proc/mounts"):
         dev, mnt = line.split()[:2]
         if mnt in ("/cdrom", "/run/live/medium", "/media/cdrom"):
             src = dev
-    return {d["disk"]["path"] for d in devs if d.get("path") == src and d.get("disk")}
+    return {d["disk"]["path"] for d in devs if d.get("path") == src and d.get("disk")
+            and (d.get("partlabel") or "") != "HZ_INSTALLER"}
 
 
 def gib(n):
