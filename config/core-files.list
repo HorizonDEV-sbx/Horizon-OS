@@ -35,3 +35,9 @@ usr/share/aurorae/themes/Horizon
 etc/xdg/mimeapps.list
 usr/share/plasma/systemsettings/externalmodules/horizon-account-settings.desktop
 etc/xdg/autostart/horizon-account-welcome.desktop
+usr/share/color-schemes/HorizonViola.colors
+usr/share/plasma/look-and-feel/org.horizon.viola
+usr/share/plasma/desktoptheme/horizon-viola
+usr/share/wallpapers/HorizonViola
+usr/share/initramfs-tools/hooks/horizon-uninstall
+usr/share/initramfs-tools/scripts/local-bottom/horizon-uninstall

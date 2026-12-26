@@ -47,7 +47,7 @@ ApplicationWindow {
                 Text {
                     anchors.centerIn: parent
                     text: step.done ? "✓" : step.warn ? "!" : "•"
-                    color: step.done || step.warn ? "#120818" : Theme.sub
+                    color: step.done || step.warn ? "#081218" : Theme.sub
                     font.pixelSize: 18; font.bold: true
                 }
             }
@@ -79,14 +79,14 @@ ApplicationWindow {
             Layout.preferredHeight: 180
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#3b1350" }
-                GradientStop { position: 1; color: "#1a0b24" }
+                GradientStop { position: 0; color: "#133850" }
+                GradientStop { position: 1; color: "#0b1a24" }
             }
             RowLayout {
                 anchors.fill: parent; anchors.margins: 28; spacing: 22
                 Rectangle {
                     width: 96; height: 96; radius: 28
-                    color: win.on ? Theme.accent : Qt.rgba(1, 1, 1, 0.08)
+                    color: win.on ? Theme.accent : Qt.rgba(1.000, 1.000, 1.000, 0.08)
                     Behavior on color { ColorAnimation { duration: 250 } }
                     Image {
                         anchors.centerIn: parent; width: 64; height: 64

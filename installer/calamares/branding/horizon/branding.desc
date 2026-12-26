@@ -19,11 +19,11 @@ strings:
     shortProductName:    "Horizon"
     version:             "@VERSION@"
     shortVersion:        "@SHORT@"
-    versionedName:       "Horizon OS @VERSION@"
-    shortVersionedName:  "Horizon @SHORT@"
+    versionedName:       "Horizon OS @SHORT@"
+    shortVersionedName:  "Horizon OS @SHORT@"
     bootloaderEntryName: "Horizon OS"
-    productUrl:          ""
-    supportUrl:          ""
+    productUrl:          "https://horizondev-sbx.github.io/Horizon-OS/"
+    supportUrl:          "https://horizondev-sbx.github.io/Horizon-OS-Wiki/"
     knownIssuesUrl:      ""
     releaseNotesUrl:     ""
     donateUrl:           ""
@@ -34,10 +34,10 @@ images:
     productWelcome:   "wallpaper.jpg"
 
 style:
-    SidebarBackground:        "#160c1e"
-    SidebarText:              "#cbb7d6"
+    SidebarBackground:        "#0c171e"
+    SidebarText:              "#b7cad6"
     SidebarTextCurrent:       "#ffffff"
-    SidebarBackgroundCurrent: "#cc4df0"
+    SidebarBackgroundCurrent: "#1593bf"
 
 slideshow:    "show.qml"
 slideshowAPI: 2

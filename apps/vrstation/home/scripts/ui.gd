@@ -2,12 +2,12 @@
 class_name HomeUI
 extends RefCounted
 
-const ACCENT := Color("#cc4df0")
-const TEXT := Color("#f3e6f7")
-const SUB := Color("#bfa9cc")
+const ACCENT := Color("#1593bf")
+const TEXT := Color("#eaf6fa")
+const SUB := Color("#a9becc")
 const BG := Color(0.07, 0.03, 0.094, 0.86)
 const CARD := Color(0.12, 0.07, 0.16, 0.92)
-const LINE := Color("#3a2448")
+const LINE := Color("#243a48")
 
 static func box(col: Color, radius: int, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -37,7 +37,7 @@ static func bold_font() -> FontVariation:
 		_bold.variation_embolden = 0.9
 	return _bold
 
-## Pulsante a pillola; primary = viola pieno
+## Pulsante a pillola; primary = colore pieno
 static func pill(text: String, size: int, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text

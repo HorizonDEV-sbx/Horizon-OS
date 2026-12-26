@@ -1,4 +1,4 @@
-// Pulsante a pillola: primary = viola pieno, altrimenti contorno
+// Pulsante a pillola: primary = colore pieno, altrimenti contorno
 import QtQuick
 import QtQuick.Controls
 

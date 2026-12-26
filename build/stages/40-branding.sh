@@ -4,10 +4,9 @@ chroot_mount
 
 B=$SRC/branding
 A=$B/assets
-# Il file definitivo (es. logo.svg) ha la precedenza sul PLACEHOLDER-
 pick() { for f in "$@"; do [[ -f $f ]] && { echo "$f"; return 0; }; done; return 1; }
-LOGO_SVG=$(pick "$A/logo.svg" "$A/PLACEHOLDER-logo.svg")                   || die "manca il logo"
-START_SVG=$(pick "$A/start-icon.svg" "$A/PLACEHOLDER-start-icon.svg")      || die "manca l'icona Start"
+LOGO_SVG=$(pick "$A/logo.svg" "$A/logo-pieno.svg")                   || die "manca il logo"
+START_SVG=$(pick "$A/start-icon.svg")      || die "manca l'icona Start"
 WALLPAPER=$(pick "$A/wallpaper.jpg" "$A/wallpaper.png" "$A/PLACEHOLDER-wallpaper.jpg") || die "manca lo sfondo"
 log "logo: $(basename "$LOGO_SVG"), sfondo: $(basename "$WALLPAPER")"
 
@@ -36,7 +35,7 @@ PT=$CHROOT/usr/share/plymouth/themes/horizon
 mkdir -p "$PT"
 cp "$B"/plymouth/horizon/* "$PT/"
 svg2png "$LOGO_SVG" 512 "$PT/logo.png"
-solid "#cc4df0" 1 3   > "$WORK/bar.svg";   rsvg-convert -w 64 -h 6 -o "$PT/bar.png"   "$WORK/bar.svg"
+solid "#1593bf" 1 3   > "$WORK/bar.svg";   rsvg-convert -w 64 -h 6 -o "$PT/bar.png"   "$WORK/bar.svg"
 solid "#ffffff" 0.18 3 > "$WORK/track.svg"; rsvg-convert -w 64 -h 6 -o "$PT/track.png" "$WORK/track.svg"
 in_chroot update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
   /usr/share/plymouth/themes/horizon/horizon.plymouth 200
@@ -50,8 +49,8 @@ mkdir -p "$GT"
 cp "$B/grub/theme.txt" "$GT/"
 cp "$WALLPAPER" "$GT/background.jpg"
 svg2png "$LOGO_SVG" 96 "$GT/logo.png"
-solid "#cc4df0" 0.92 0 > "$WORK/sel.svg";  rsvg-convert -w 16 -h 16 -o "$GT/select_c.png" "$WORK/sel.svg"
-solid "#1a0c24" 0.72 0 > "$WORK/menu.svg"; rsvg-convert -w 16 -h 16 -o "$GT/menu_c.png"   "$WORK/menu.svg"
+solid "#1593bf" 0.92 0 > "$WORK/sel.svg";  rsvg-convert -w 16 -h 16 -o "$GT/select_c.png" "$WORK/sel.svg"
+solid "#0a1c26" 0.72 0 > "$WORK/menu.svg"; rsvg-convert -w 16 -h 16 -o "$GT/menu_c.png"   "$WORK/menu.svg"
 for spec in "Regular 16" "Regular 20" "Bold 20" "Bold 24"; do
   set -- $spec
   f=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
@@ -95,6 +94,47 @@ python3 -c 'import sys; from PIL import Image; im=Image.open(sys.argv[1]).conver
   "$WALLPAPER" "$WP/contents/screenshot.jpg"
 log "sfondo ${WW}x${WH}"
 
+# --- Horizon Viola: il tema delle versioni 0.x, selezionabile in Impostazioni → Aspetto → Tema globale ---
+VW=$CHROOT/usr/share/wallpapers/HorizonViola
+rm -rf "$VW"; mkdir -p "$VW/contents/images"
+cp "$A/wallpaper-viola.jpg" "$VW/contents/images/wallpaper.jpg"
+cp "$A/wallpaper-viola.jpg" "$VW/contents/images/2000x1125.jpg"
+python3 - "$SRC" "$CHROOT/usr/share" "$A/wallpaper-viola.jpg" <<'PY'
+import os, shutil, sys
+from PIL import Image
+src, share, wall = sys.argv[1:]
+sys.path.insert(0, src + "/build")
+from variant import NEUTRAL_HUE, Shift
+sh = Shift("#cc4df0", NEUTRAL_HUE["viola"])
+B = src + "/branding/plasma/"
+REN = [("org.horizon.desktop", "org.horizon.viola"), ("Horizon Sunrise", "Horizon Viola"), ("HorizonDark", "HorizonViola"),
+       ("wallpapers/Horizon/", "wallpapers/HorizonViola/"), ("name=horizon\n", "name=horizon-viola\n"),
+       ('"Id": "horizon"', '"Id": "horizon-viola"'), ('"Id": "Horizon"', '"Id": "HorizonViola"'),
+       ("Image=Horizon\n", "Image=HorizonViola\n"), ("tema azzurro Sunrise", "tema viola delle prime versioni"),
+       ("Aspetto predefinito", "Aspetto classico")]
+def conv(a, b):
+    t = sh.text(open(a, encoding="utf-8").read())
+    for x, y in REN:
+        t = t.replace(x, y)
+    os.makedirs(os.path.dirname(b), exist_ok=True)
+    open(b, "w", encoding="utf-8").write(t)
+for tree, dst in (("look-and-feel/org.horizon.desktop", "plasma/look-and-feel/org.horizon.viola"),
+                  ("desktoptheme/horizon", "plasma/desktoptheme/horizon-viola")):
+    shutil.rmtree(f"{share}/{dst}", ignore_errors=True)
+    for dp, _d, fs in os.walk(B + tree):
+        for f in fs:
+            p = os.path.join(dp, f)
+            conv(p, f"{share}/{dst}/{os.path.relpath(p, B + tree)}")
+conv(B + "color-schemes/HorizonDark.colors", f"{share}/color-schemes/HorizonViola.colors")
+conv(B + "wallpaper/Horizon/metadata.json", f"{share}/wallpapers/HorizonViola/metadata.json")
+# anteprime dei due temi nel selettore
+for laf, w in (("org.horizon.desktop", f"{share}/wallpapers/Horizon/contents/images/wallpaper.jpg"), ("org.horizon.viola", wall)):
+    d = f"{share}/plasma/look-and-feel/{laf}/contents/previews"
+    os.makedirs(d, exist_ok=True)
+    im = Image.open(w).convert("RGB"); im.thumbnail((600, 400)); im.save(d + "/preview.png")
+im = Image.open(wall).convert("RGB"); im.thumbnail((640, 640)); im.save(f"{share}/wallpapers/HorizonViola/contents/screenshot.jpg", quality=88)
+PY
+
 # --- Decorazione delle finestre: pulsanti rosso/giallo/verde a sinistra (Aurorae) ---
 apt_install kwin-style-aurorae
 AU=$CHROOT/usr/share/aurorae/themes/Horizon
@@ -116,15 +156,17 @@ in_chroot chown -R sddm:sddm /var/lib/sddm/.config 2>/dev/null || true
 chmod -R u=rwX,go=rX "$CHROOT/usr/share/wallpapers/Horizon" "$GT" "$PT" \
   "$CHROOT/usr/share/plasma/look-and-feel/org.horizon.desktop" "$CHROOT/usr/share/color-schemes/HorizonDark.colors" \
   "$CHROOT/usr/share/plasma/desktoptheme/horizon" "$CHROOT/usr/share/horizon/start-button.svg" \
+  "$VW" "$CHROOT/usr/share/plasma/look-and-feel/org.horizon.viola" "$CHROOT/usr/share/color-schemes/HorizonViola.colors" \
+  "$CHROOT/usr/share/plasma/desktoptheme/horizon-viola" \
   "$ICONS/scalable/apps/horizon-logo.svg" "$ICONS/scalable/apps/horizon-start.svg"
-chmod 644 "$CHROOT"/etc/xdg/{kdeglobals,ksplashrc,kscreenlockerrc,plasmarc,kded6rc,baloofilerc,kwinrc} \
+chmod 644 "$CHROOT"/etc/xdg/{kdeglobals,ksplashrc,kscreenlockerrc,kcm-about-distrorc,plasmarc,kded6rc,baloofilerc,kwinrc} \
   "$CHROOT/usr/share/sddm/themes/breeze/theme.conf.user" "$CHROOT"/etc/gtk-{3,4}.0/settings.ini
 
 # --- Console: niente riferimenti Ubuntu nel messaggio di login ---
 for f in 10-help-text 50-motd-news 88-esm-announce 91-contract-ua-esm-status 91-release-upgrade 95-hwe-eol; do
   rm -f "$CHROOT/etc/update-motd.d/$f"
 done
-printf '\n%s è basato su Ubuntu ed è composto da software libero; i termini di\ndistribuzione di ogni programma sono in /usr/share/doc/*/copyright.\n%s è fornito SENZA ALCUNA GARANZIA, nei limiti consentiti dalla legge.\n\n' \
+printf '\n%s è sviluppato da Horizon. È basato su Ubuntu ed è composto da software libero; i termini di\ndistribuzione di ogni programma sono in /usr/share/doc/*/copyright.\n%s è fornito SENZA ALCUNA GARANZIA, nei limiti consentiti dalla legge.\n\n' \
   "$HORIZON_NAME" "$HORIZON_NAME" > "$CHROOT/etc/legal"
 
 # Il default layout del look-and-feel viene applicato solo se Plasma non ha già una configurazione

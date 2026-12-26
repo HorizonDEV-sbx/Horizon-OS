@@ -1,10 +1,12 @@
-# Horizon OS
+# <img src="docs/logo.svg" width="44" alt=""> Horizon OS 1 "Sunrise"
+
+Sviluppato da **Horizon**.
 
 Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Raccoon"):
-niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema viola `#cc4df0`.
+niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema Sunrise `#1593bf` (con il viola delle prime versioni ancora selezionabile).
 Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver generici, Firefox, tema blu `#68b2f7`.
 
-> Stato: **versione 0.3.3** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
+> Stato: **versione 1.0.0 "Sunrise"** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
 > delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
 > verificare su hardware reale).
 
@@ -13,6 +15,9 @@ Altre repo del progetto: [Horizon-OS-Tablet](https://github.com/HorizonDEV-sbx/H
 (telefono o tablet come secondo schermo del PC).
 
 **Horizon VR Station** (dalla 0.2.8): la VR con un Meta Quest, giochi VR di Steam e desktop del PC nel visore — guida in [docs/VR.md](docs/VR.md).
+
+**Novità della 1.0.0** ([note](releases/1.0.0.md)): nuovo aspetto **Sunrise**, app **Disinstalla Horizon OS** e
+**Horizon Recovery** per installare Horizon OS o un altro sistema senza chiavetta ([docs/RECOVERY.md](docs/RECOVERY.md)).
 
 **Novità della 0.3.3** ([note](releases/0.3.3.md)): **Horizon Kinect** molto più veloce (fino a 60 immagini al
 secondo, qualità che si adatta al Wi-Fi), con Horizon Kinect 0.2.8 sui dispositivi.
@@ -165,7 +170,7 @@ sistema ricrea gli utenti e rimette Wi-Fi, nome del PC e Flatpak.
 | **Workstation** | Horizon Workstation: driver generici open source (anche con GPU NVIDIA), Firefox (repo ufficiale Mozilla, browser predefinito), tema blu `#68b2f7` con il suo sfondo, nessun software per il gaming |
 
 **Horizon Workstation** è una *variante* (`/usr/lib/horizon/variant`): la build genera da tutti i file
-del tema una versione blu (`build/variant.py`: tinte viola → blu, `#cc4df0` → `#68b2f7`, sfondo
+del tema una versione blu (`build/variant.py`: tinte azzurre → blu, `#1593bf` → `#68b2f7`, sfondo
 `branding/assets/wallpaper-workstation.jpg`), installata in `/usr/share/horizon/variants/workstation`.
 L'installer la applica e la ricorda in `/etc/horizon/variant`; ogni aggiornamento la riapplica. Il nome
 del sistema diventa "Horizon Workstation" (`VARIANT_ID=workstation` in os-release).
@@ -260,7 +265,7 @@ Poi ricostruisci:
 make stage FROM=40 TO=97
 ```
 
-Il colore principale `#cc4df0` è definito in `config/horizon.conf`, nello schema colori
+Il colore principale `#1593bf` è definito in `config/horizon.conf`, nello schema colori
 `branding/plasma/color-schemes/HorizonDark.colors` (`DecorationFocus`, `Selection`) e in
 `branding/xdg/kdeglobals` (`AccentColor`).
 

@@ -45,8 +45,8 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.preferredHeight: 190
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#3b1350" }
-                GradientStop { position: 1; color: "#1a0b24" }
+                GradientStop { position: 0; color: "#133850" }
+                GradientStop { position: 1; color: "#0b1a24" }
             }
             ColumnLayout {
                 anchors.centerIn: parent; spacing: 10
@@ -138,7 +138,7 @@ ApplicationWindow {
                         }
                         Rectangle {
                             Layout.fillWidth: true; implicitHeight: warnT.implicitHeight + 20; radius: 10
-                            color: Qt.rgba(0.96, 0.64, 0.28, 0.12); border.color: Theme.warn
+                            color: Qt.rgba(0.960, 0.640, 0.280, 0.12); border.color: Theme.warn
                             visible: !recC.checked
                             Text {
                                 id: warnT

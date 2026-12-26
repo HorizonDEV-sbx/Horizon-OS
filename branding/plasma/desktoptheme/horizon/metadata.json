@@ -5,8 +5,8 @@
         "EnabledByDefault": true,
         "Id": "horizon",
         "License": "LGPL",
-        "Name": "Horizon",
-        "Version": "0.2.7"
+        "Name": "Horizon Sunrise",
+        "Version": "1.0.0"
     },
     "X-Plasma-API": "5.0"
 }

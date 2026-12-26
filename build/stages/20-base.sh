@@ -41,20 +41,24 @@ echo 'LANG=it_IT.UTF-8' > "$CHROOT/etc/default/locale"
 # dpkg-divert impedisce a base-files di sovrascriverlo negli aggiornamenti.
 in_chroot dpkg-divert --local --rename --add /usr/lib/os-release
 cat > "$CHROOT/usr/lib/os-release" <<EOF
-PRETTY_NAME="$HORIZON_NAME $HORIZON_VERSION"
+PRETTY_NAME="$HORIZON_NAME $HORIZON_RELEASE $HORIZON_CODENAME"
 NAME="$HORIZON_NAME"
 VERSION_ID="$HORIZON_VERSION"
-VERSION="$HORIZON_VERSION (base Ubuntu $UBUNTU_VERSION LTS)"
+VERSION="$HORIZON_VERSION ($HORIZON_CODENAME, base Ubuntu $UBUNTU_VERSION LTS)"
 VERSION_CODENAME=$UBUNTU_CODENAME
 ID=$HORIZON_ID
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=$UBUNTU_CODENAME
-ANSI_COLOR="38;2;204;77;240"
+ANSI_COLOR="38;2;56;182;255"
 LOGO=horizon-logo
-HOME_URL="https://horizon-os.example"
+VENDOR_NAME="$HORIZON_VENDOR"
+VENDOR_URL="$HORIZON_URL"
+HOME_URL="$HORIZON_URL"
+SUPPORT_URL="https://horizondev-sbx.github.io/Horizon-OS-Wiki/"
+BUG_REPORT_URL="https://github.com/HorizonDEV-sbx/Horizon-OS/issues"
 EOF
 ln -sf ../usr/lib/os-release "$CHROOT/etc/os-release"
-printf '%s %s \\n \\l\n\n' "$HORIZON_NAME" "$HORIZON_VERSION" > "$CHROOT/etc/issue"
+printf '%s %s \\n \\l\n\n' "$HORIZON_NAME" "$HORIZON_RELEASE $HORIZON_CODENAME" > "$CHROOT/etc/issue"
 
 # Overlay di file statici
 [[ -d "$SRC/rootfs-overlay" ]] && rsync -a "$SRC/rootfs-overlay/" "$CHROOT/"

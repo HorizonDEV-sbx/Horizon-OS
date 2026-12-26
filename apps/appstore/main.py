@@ -191,13 +191,13 @@ class Store(QObject):
                     seen.add(parts[0])
                     res.append({"id": parts[0], "source": "flatpak", "name": parts[1], "category": "",
                                 "summary": parts[2] if len(parts) > 2 else "", "description": parts[2] if len(parts) > 2 else "",
-                                "color": "#241a30"})
+                                "color": "#1a2730"})
             for line in run(["apt-cache", "search", "--names-only", q], timeout=60).splitlines()[:15]:
                 pkg, _, desc = line.partition(" - ")
                 if pkg and pkg not in seen and not pkg.endswith(("-dev", "-dbg", "-doc", "-data")):
                     seen.add(pkg)
                     res.append({"id": pkg, "source": "apt", "pkg": pkg, "icon": pkg, "name": pkg, "category": "",
-                                "summary": desc, "description": desc, "color": "#1f1a2a"})
+                                "summary": desc, "description": desc, "color": "#1a242a"})
             for m in self._managers.get("managers", []):
                 if not m["active"]:
                     continue

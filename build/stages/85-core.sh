@@ -6,7 +6,7 @@ H=$CHROOT/usr/share/horizon
 mkdir -p "$H/keys"
 # Identità del sistema (il postinst la copia in /usr/lib/os-release)
 cp "$CHROOT/usr/lib/os-release" "$H/os-release"
-sed -i -E "s/^(PRETTY_NAME=\"$HORIZON_NAME) [^\"]*\"/\1 $HORIZON_VERSION\"/; s/^VERSION_ID=.*/VERSION_ID=\"$HORIZON_VERSION\"/; s/^VERSION=\"[^ ]*/VERSION=\"$HORIZON_VERSION/" "$H/os-release"
+sed -i -E "s/^VERSION_ID=.*/VERSION_ID=\"$HORIZON_VERSION\"/; s/^VERSION=\"[^ ]*/VERSION=\"$HORIZON_VERSION/" "$H/os-release"
 cp "$CHROOT/etc/issue" "$H/issue"
 install -m644 "$SRC/config/keys/horizon-update.pub" "$H/keys/horizon-update.pub"
 grep -vE '^\s*(#|$)' "$SRC/config/core-units.list" | grep -v '^user ' > "$H/units-system" || true
@@ -28,7 +28,7 @@ if [[ ! -f $WS_WALL ]]; then
 fi
 python3 "$SRC/build/variant.py" "$CHROOT" workstation "#68b2f7" "$WS_WALL" "$SRC/config/core-files.list" "$GEN"
 WSD=$H/variants/workstation
-sed -E "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Horizon Workstation $HORIZON_VERSION\"/" "$H/os-release" > "$WSD/os-release"
+sed -E "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Horizon Workstation $HORIZON_RELEASE $HORIZON_CODENAME\"/" "$H/os-release" > "$WSD/os-release"
 printf 'VARIANT="Workstation"\nVARIANT_ID=workstation\n' >> "$WSD/os-release"
 
 mkdir -p "$WORK/core"

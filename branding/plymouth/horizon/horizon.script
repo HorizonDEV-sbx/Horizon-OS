@@ -1,8 +1,8 @@
 # Horizon OS — splash di avvio (Plymouth, plugin "script")
 # Immagini richieste nella stessa cartella: logo.png, bar.png, track.png (generate da 40-branding.sh)
 
-Window.SetBackgroundTopColor(0.07, 0.03, 0.10);
-Window.SetBackgroundBottomColor(0.03, 0.01, 0.05);
+Window.SetBackgroundTopColor(0.030, 0.072, 0.100);
+Window.SetBackgroundBottomColor(0.010, 0.034, 0.050);
 
 W = Window.GetWidth();
 H = Window.GetHeight();
@@ -18,11 +18,18 @@ logo.SetY(H / 2 - logo_img.GetHeight() / 2 - H * 0.05);
 logo.SetZ(10);
 
 # --- Nome ---
-name_img = Image.Text("Horizon OS", 0.95, 0.90, 0.97, 1, "Sans Bold 22");
+name_img = Image.Text("Horizon OS Sunrise", 0.95, 0.90, 0.97, 1, "Sans Bold 22");
 name = Sprite(name_img);
 name.SetX(W / 2 - name_img.GetWidth() / 2);
 name.SetY(logo.GetY() + logo_img.GetHeight() + H * 0.03);
 name.SetZ(10);
+
+# --- Chi lo fa ---
+maker_img = Image.Text("Sviluppato da Horizon", 0.66, 0.75, 0.80, 1, "Sans 11");
+maker = Sprite(maker_img);
+maker.SetX(W / 2 - maker_img.GetWidth() / 2);
+maker.SetY(H * 0.95);
+maker.SetZ(10);
 
 # --- Barra di avanzamento ---
 bar_w = W * 0.16;

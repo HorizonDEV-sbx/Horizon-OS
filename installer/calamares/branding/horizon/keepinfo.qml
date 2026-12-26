@@ -12,7 +12,7 @@ import "keep-chosen.js" as Chosen
 
 Rectangle {
     id: page
-    color: "#120818"
+    color: "#081218"
 
     readonly property var s: Chosen.system || ({ name: "?", users: [], device: "?" })
     property bool leaving: false
@@ -33,7 +33,7 @@ Rectangle {
         spacing: 12
         Layout.fillWidth: true
         Text { text: parent.icon; font.pixelSize: 18; color: "#ffffff"; Layout.alignment: Qt.AlignTop }
-        Text { text: parent.text; color: "#efe3f4"; font.pixelSize: 15; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: parent.text; color: "#e3edf4"; font.pixelSize: 15; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     }
 
     ColumnLayout {
@@ -52,7 +52,7 @@ Rectangle {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Horizon OS prende il posto di %1 (%2, %3)").arg(page.s.name).arg(page.s.device).arg(page.s.diskModel || page.s.disk)
-                color: "#cbb7d6"; font.pixelSize: 15
+                color: "#b7cad6"; font.pixelSize: 15
             }
         }
 
@@ -62,7 +62,7 @@ Rectangle {
             spacing: 26
             Rectangle {   // resta
                 Layout.preferredWidth: 520; Layout.preferredHeight: keepCol.implicitHeight + 52
-                radius: 28; color: Qt.rgba(0.38, 0.83, 0.57, 0.10); border.color: "#60d492"
+                radius: 28; color: Qt.rgba(0.380, 0.830, 0.570, 0.10); border.color: "#60d492"
                 ColumnLayout {
                     id: keepCol
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 26
@@ -79,7 +79,7 @@ Rectangle {
             Rectangle {   // cambia
                 Layout.preferredWidth: 520; Layout.preferredHeight: keepCol.implicitHeight + 52
                 Layout.alignment: Qt.AlignTop
-                radius: 28; color: Qt.rgba(1, 1, 1, 0.05); border.color: Qt.rgba(1, 1, 1, 0.12)
+                radius: 28; color: Qt.rgba(1.000, 1.000, 1.000, 0.05); border.color: Qt.rgba(1.000, 1.000, 1.000, 0.12)
                 ColumnLayout {
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 26
                     spacing: 12
@@ -94,7 +94,7 @@ Rectangle {
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 1066; Layout.preferredHeight: warn.implicitHeight + 28
-            radius: 14; color: Qt.rgba(0.96, 0.64, 0.28, 0.12); border.color: "#f6a348"
+            radius: 14; color: Qt.rgba(0.960, 0.640, 0.280, 0.12); border.color: "#f6a348"
             Text {
                 id: warn
                 anchors.fill: parent; anchors.margins: 14; wrapMode: Text.WordWrap
@@ -110,11 +110,11 @@ Rectangle {
             spacing: 18
             Text {
                 text: qsTr("Premi Avanti per continuare, oppure")
-                color: "#cbb7d6"; font.pixelSize: 15
+                color: "#b7cad6"; font.pixelSize: 15
             }
             Rectangle {
                 implicitWidth: backTxt.implicitWidth + 40; implicitHeight: 40; radius: 20
-                color: backArea.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"; border.color: Qt.rgba(1, 1, 1, 0.3)
+                color: backArea.containsMouse ? Qt.rgba(1.000, 1.000, 1.000, 0.1) : "transparent"; border.color: Qt.rgba(1.000, 1.000, 1.000, 0.3)
                 Text { id: backTxt; anchors.centerIn: parent; text: qsTr("torna alla scelta del disco"); color: "#ffffff"; font.pixelSize: 15 }
                 MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.back() }
             }
@@ -123,7 +123,7 @@ Rectangle {
     }
 
     Rectangle {
-        anchors.fill: parent; color: "#120818"
+        anchors.fill: parent; color: "#081218"
         opacity: page.leaving ? 0.92 : 0; visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 200 } }
         MouseArea { anchors.fill: parent }

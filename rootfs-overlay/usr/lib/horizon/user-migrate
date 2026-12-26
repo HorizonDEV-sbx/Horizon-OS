@@ -79,4 +79,24 @@ if ! done_step 0.2.3-panel; then
     log "plasmashell non risponde: riprovo al prossimo accesso"
   fi
 fi
+# 1.0.0 "Sunrise": colori e sfondo nuovi. KDE copia i colori dello schema in ~/.config/kdeglobals, quindi chi usa
+# ancora quelli di serie li riceve solo riapplicandoli. Chi aveva scelto altri colori non viene toccato;
+# il viola resta in Impostazioni → Aspetto → Tema globale ("Horizon Viola").
+if ! done_step 1.0.0-sunrise; then
+  cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+  for f in "$cfg/kdedefaults/kdeglobals" "$cfg/kdeglobals"; do
+    [[ -f $f && $(kreadconfig6 --file "$f" --group General --key AccentColor) == 204,77,240 ]] || continue
+    kwriteconfig6 --file "$f" --group General --key AccentColor 21,147,191
+  done
+  scheme=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme)
+  if [[ -z $scheme || $scheme == HorizonDark ]]; then
+    # riapplicare lo schema già attivo non fa niente: si passa un attimo da un altro
+    export QT_QPA_PLATFORM=${WAYLAND_DISPLAY:+wayland}; : "${QT_QPA_PLATFORM:=offscreen}"
+    plasma-apply-colorscheme BreezeDark >> "$state/migrate.log" 2>&1 \
+      && plasma-apply-colorscheme HorizonDark >> "$state/migrate.log" 2>&1 \
+      && plasma-apply-colorscheme --accent-color '#1593bf' >> "$state/migrate.log" 2>&1
+    log "1.0.0-sunrise: colori riapplicati (esito $?)"
+  fi
+  mark 1.0.0-sunrise
+fi
 exit 0

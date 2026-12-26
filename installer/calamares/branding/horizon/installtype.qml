@@ -12,7 +12,7 @@ import "gpu-detected.js" as Detected
 
 Rectangle {
     id: page
-    color: "#120818"
+    color: "#081218"
 
     readonly property bool lowspec: Detected.lowspec === true
     function onActivate() {
@@ -46,7 +46,7 @@ Rectangle {
                       ? qsTr("Questo PC non ha i requisiti minimi per le versioni gaming di Horizon OS: %1.\n" +
                              "Horizon Workstation è più leggera ed è l'unica opzione disponibile.").arg(Detected.lowspecReason)
                       : qsTr("Potrai aggiungere o togliere programmi in qualsiasi momento dall'App Store.")
-                color: page.lowspec ? "#ffd27a" : "#cbb7d6"; font.pixelSize: 15
+                color: page.lowspec ? "#ffd27a" : "#b7cad6"; font.pixelSize: 15
             }
         }
 
@@ -85,7 +85,7 @@ Rectangle {
                     subtitle: modelData.subtitle
                     badge: modelData.badge
                     features: modelData.features
-                    accent: modelData.accent || "#cc4df0"
+                    accent: modelData.accent || "#1593bf"
                     selected: config.packageChoice === modelData.id
                     onPicked: function(id) { config.packageChoice = id }
                 }
@@ -97,7 +97,7 @@ Rectangle {
             Layout.preferredWidth: Math.min(page.width - 80, 1100)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            color: "#a993b6"; font.pixelSize: 13
+            color: "#93a8b6"; font.pixelSize: 13
             text: page.lowspec
                   ? qsTr("Serve una connessione a Internet: Firefox e gli altri programmi vengono scaricati dai repository " +
                          "ufficiali durante l'installazione.")

@@ -1,6 +1,6 @@
 /* Horizon OS — pagina di benvenuto dell'installer.
    Riproduce docs/ui-reference.webp: card in vetro al centro dello sfondo, titolo,
-   logo "H", pulsante "Inizia Ora"; il pallino rosso chiude l'installer (nessuna modalità "Prova").
+   logo, pulsante "Inizia Ora"; il pallino rosso chiude l'installer (nessuna modalità "Prova").
    Animazione d'ingresso a ogni attivazione (onActivate). */
 import io.calamares.core 1.0
 import io.calamares.ui 1.0
@@ -11,7 +11,7 @@ import QtQuick.Layouts
 
 Item {
     id: page
-    readonly property color accent: "#cc4df0"
+    readonly property color accent: "#1593bf"
 
     function onActivate() { intro.restart() }
     function onLeave() { }
@@ -22,7 +22,7 @@ Item {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
     }
-    Rectangle { anchors.fill: parent; color: "#2a0d36"; opacity: 0.35 }
+    Rectangle { anchors.fill: parent; color: "#0d2636"; opacity: 0.35 }
 
     Rectangle {
         id: card
@@ -30,8 +30,8 @@ Item {
         height: Math.min(page.height * 0.7, 680)
         anchors.centerIn: parent
         radius: 44
-        color: Qt.rgba(0.36, 0.16, 0.42, 0.62)
-        border.color: Qt.rgba(1, 1, 1, 0.14)
+        color: Qt.rgba(0.160, 0.316, 0.420, 0.62)
+        border.color: Qt.rgba(1.000, 1.000, 1.000, 0.14)
         border.width: 1
         opacity: 0
         scale: 0.92
@@ -44,8 +44,8 @@ Item {
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Benvenuto su %1").arg(Branding.string(Branding.ProductName))
-                color: "#f1c8fb"
+                text: qsTr("Benvenuto in Sunrise")
+                color: "#6acaf0"
                 font.pixelSize: 30
                 font.bold: true
             }
@@ -86,7 +86,7 @@ Item {
                 }
                 background: Rectangle {
                     radius: height / 2
-                    color: start.hovered ? "#d975f3" : "#c96ce6"
+                    color: start.hovered ? "#1aaee5" : "#279dc2"
                     Behavior on color { ColorAnimation { duration: 150 } }
                 }
                 scale: start.down ? 0.96 : 1
@@ -125,6 +125,11 @@ Item {
                 }
             }
             Item { Layout.fillHeight: true }
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Sviluppato da Horizon")
+                color: "#e4f4fb"; font.pixelSize: 14
+            }
         }
     }
 

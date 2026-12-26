@@ -60,9 +60,9 @@ Rectangle {
                 Rectangle {
                     anchors.fill: parent
                     radius: height / 2
-                    color: step.current ? bar.accent : (step.done ? bar.c("#3a2448", "#243248") : "transparent")
+                    color: step.current ? bar.accent : (step.done ? bar.c("#243a48", "#243248") : "transparent")
                     border.width: step.current ? 0 : 1
-                    border.color: bar.c("#3a2448", "#243248")
+                    border.color: bar.c("#243a48", "#243248")
                     scale: step.current ? 1.0 : 0.94
                     Behavior on color { ColorAnimation { duration: 350 } }
                     Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutBack } }

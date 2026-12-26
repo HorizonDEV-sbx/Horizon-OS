@@ -10,7 +10,7 @@ import QtQuick.Layouts
 Rectangle {
     id: nav
     height: 64
-    color: c("#160c1e", "#0c131e")
+    color: c("#0c171e", "#0c131e")
     Behavior on color { ColorAnimation { duration: 350 } }
 
     readonly property bool onWelcome: ViewManager.currentStepIndex === 0
@@ -21,7 +21,7 @@ Rectangle {
         try { return Global.value("packagechooser_installtype") === "workstation" } catch (e) { return false }
     }
     function c(purple, blue) { return workstation ? blue : purple }
-    readonly property color accent: c("#cc4df0", "#68b2f7")
+    readonly property color accent: c("#1593bf", "#68b2f7")
 
     component Pill: Button {
         id: b
@@ -31,7 +31,7 @@ Rectangle {
         hoverEnabled: true
         contentItem: Text {
             text: b.text.replace("&", "")   // le etichette di Calamares contengono le scorciatoie "&"
-            color: b.enabled ? "#ffffff" : nav.c("#7d6a88", "#6a7688")
+            color: b.enabled ? "#ffffff" : nav.c("#6a7c88", "#6a7688")
             font.pixelSize: 15
             font.bold: b.primary
             horizontalAlignment: Text.AlignHCenter
@@ -39,10 +39,10 @@ Rectangle {
         }
         background: Rectangle {
             radius: height / 2
-            color: b.primary ? (b.enabled ? (b.hovered ? nav.c("#d871f4", "#8dc5fa") : nav.accent) : nav.c("#4a2f59", "#2f4059"))
-                             : (b.hovered ? nav.c("#2c1a38", "#1a2638") : "transparent")
+            color: b.primary ? (b.enabled ? (b.hovered ? nav.c("#17aee5", "#8dc5fa") : nav.accent) : nav.c("#2f4859", "#2f4059"))
+                             : (b.hovered ? nav.c("#1a2c38", "#1a2638") : "transparent")
             border.width: b.primary ? 0 : 1
-            border.color: nav.c("#4a2f59", "#2f4059")
+            border.color: nav.c("#2f4859", "#2f4059")
             Behavior on color { ColorAnimation { duration: 180 } }
         }
         scale: b.down ? 0.96 : 1.0

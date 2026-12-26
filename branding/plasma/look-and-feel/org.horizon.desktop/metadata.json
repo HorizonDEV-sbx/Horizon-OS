@@ -1,12 +1,12 @@
 {
   "KPackageStructure": "Plasma/LookAndFeel",
   "KPlugin": {
-    "Authors": [{ "Name": "Horizon OS" }],
+    "Authors": [{ "Name": "Horizon" }],
     "Category": "",
-    "Description": "Aspetto predefinito di Horizon OS: barra in basso flottante e semi-trasparente, tema viola",
+    "Description": "Aspetto predefinito di Horizon OS: barra in basso flottante e semi-trasparente, tema azzurro Sunrise",
     "Id": "org.horizon.desktop",
     "License": "GPL-2.0+",
-    "Name": "Horizon OS",
+    "Name": "Horizon Sunrise",
     "Version": "1.0"
   },
   "X-Plasma-MainScript": "defaults"

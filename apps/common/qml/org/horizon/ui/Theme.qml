@@ -3,17 +3,21 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property color accent:      "#cc4df0"
-    readonly property color accentHover: "#d975f3"
-    readonly property color accentSoft:  Qt.rgba(0.80, 0.30, 0.94, 0.18)
-    readonly property color bg:          "#120818"
-    readonly property color bgAlt:       "#180c21"
-    readonly property color card:        "#1f1229"
-    readonly property color cardHover:   "#291836"
-    readonly property color border:      "#3a2448"
-    readonly property color text:        "#f3eaf7"
-    readonly property color sub:         "#bfa9cc"
-    readonly property color dim:         "#8e7a9b"
+    // Con il tema globale "Horizon Viola" anche le app Horizon diventano viola
+    readonly property SystemPalette system: SystemPalette { }
+    readonly property bool viola: system.window.hslSaturation > 0.1 && system.window.hslHue > 0.70 && system.window.hslHue < 0.93
+    readonly property color sun:         "#ffde59"
+    readonly property color accent:      viola ? "#cc4df0" : "#1593bf"
+    readonly property color accentHover: viola ? "#d975f3" : "#1aaee5"
+    readonly property color accentSoft:  Qt.rgba(accent.r, accent.g, accent.b, 0.18)
+    readonly property color bg:          viola ? "#120818" : "#081218"
+    readonly property color bgAlt:       viola ? "#180c21" : "#0c1921"
+    readonly property color card:        viola ? "#1f1229" : "#122029"
+    readonly property color cardHover:   viola ? "#291836" : "#182a36"
+    readonly property color border:      viola ? "#3a2448" : "#243a48"
+    readonly property color text:        viola ? "#f3eaf7" : "#eaf2f7"
+    readonly property color sub:         viola ? "#bfa9cc" : "#a9becc"
+    readonly property color dim:         viola ? "#8e7a9b" : "#7a8e9b"
     readonly property color ok:          "#60d492"
     readonly property color warn:        "#f6a348"
     readonly property color bad:         "#ed5460"

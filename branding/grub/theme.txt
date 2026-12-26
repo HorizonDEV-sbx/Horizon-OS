@@ -2,7 +2,7 @@
 title-text: ""
 desktop-image: "background.jpg"
 desktop-image-scale-method: "crop"
-desktop-color: "#120818"
+desktop-color: "#081218"
 terminal-font: "DejaVu Sans Regular 16"
 terminal-left: "10%"
 terminal-top: "20%"
@@ -19,7 +19,7 @@ terminal-height: "60%"
   align = "center"
   text = "Avvio automatico tra %d secondi"
   font = "DejaVu Sans Regular 16"
-  color = "#efe3f4"
+  color = "#e3edf4"
 }
 
 + boot_menu {
@@ -29,7 +29,7 @@ terminal-height: "60%"
   height = 300
   menu_pixmap_style = "menu_*.png"
   item_font = "DejaVu Sans Regular 20"
-  item_color = "#efe3f4"
+  item_color = "#e3edf4"
   selected_item_font = "DejaVu Sans Bold 20"
   selected_item_color = "#ffffff"
   selected_item_pixmap_style = "select_*.png"
@@ -46,9 +46,9 @@ terminal-height: "60%"
   top = 16%+108
   width = 100%
   align = "center"
-  text = "Horizon OS"
+  text = "Horizon OS 1 Sunrise"
   font = "DejaVu Sans Bold 24"
-  color = "#f6ecfa"
+  color = "#eef8fb"
 }
 
 + image {
@@ -57,6 +57,16 @@ terminal-height: "60%"
   width = 96
   height = 96
   file = "logo.png"
+}
+
++ label {
+  left = 0
+  top = 95%
+  width = 100%
+  align = "center"
+  text = "Sviluppato da Horizon"
+  font = "DejaVu Sans Regular 16"
+  color = "#ffffff"
 }
 
 # Riquadro scuro dietro logo e titolo (leggibilità su sfondi chiari)

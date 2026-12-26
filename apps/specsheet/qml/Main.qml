@@ -30,8 +30,8 @@ ApplicationWindow {
                 Layout.preferredHeight: 190
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#3b1350" }
-                    GradientStop { position: 1; color: "#1a0b24" }
+                    GradientStop { position: 0; color: "#133850" }
+                    GradientStop { position: 1; color: "#0b1a24" }
                 }
                 RowLayout {
                     anchors.fill: parent

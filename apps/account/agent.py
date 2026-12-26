@@ -146,7 +146,7 @@ class FakeDesktop:
             json.dump(d, f)
 
     def read_plasma(self):
-        return self._load().get("plasma", {"colorscheme": "HorizonDark", "accent": "204,77,240", "icons": "breeze-dark",
+        return self._load().get("plasma", {"colorscheme": "HorizonDark", "accent": "21,147,191", "icons": "breeze-dark",
                                            "cursor": "breeze_cursors"})
 
     def apply_plasma(self, d):

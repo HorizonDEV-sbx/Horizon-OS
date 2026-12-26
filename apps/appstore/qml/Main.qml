@@ -154,7 +154,7 @@ ApplicationWindow {
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
                                 GradientStop { position: 0; color: hero.app ? Qt.lighter(hero.app.color, 1.6) : Theme.card }
-                                GradientStop { position: 1; color: "#3b1350" }
+                                GradientStop { position: 1; color: "#133850" }
                             }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (hero.app) win.openDetail(hero.app) }
                             RowLayout {
@@ -162,9 +162,9 @@ ApplicationWindow {
                                 AppIcon { app: hero.app; size: 140 }
                                 ColumnLayout {
                                     spacing: 8; Layout.fillWidth: true
-                                    Text { text: "IN EVIDENZA"; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 12; font.bold: true }
+                                    Text { text: "IN EVIDENZA"; color: Qt.rgba(1.000, 1.000, 1.000, 0.7); font.pixelSize: 12; font.bold: true }
                                     Text { text: hero.app ? hero.app.name : ""; color: "#fff"; font.pixelSize: 36; font.bold: true }
-                                    Text { text: hero.app ? hero.app.summary : ""; color: Qt.rgba(1, 1, 1, 0.85); font.pixelSize: 17; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                    Text { text: hero.app ? hero.app.summary : ""; color: Qt.rgba(1.000, 1.000, 1.000, 0.85); font.pixelSize: 17; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                     GetButton {
                                         Layout.topMargin: 8
                                         app: hero.app; installed: hero.app ? win.isInst(hero.app) : false
@@ -177,7 +177,7 @@ ApplicationWindow {
                         Row {
                             anchors.bottom: parent.bottom; anchors.bottomMargin: 14; anchors.horizontalCenter: parent.horizontalCenter; spacing: 8
                             Repeater { model: win.cat.featured.length
-                                Rectangle { width: index === hero.idx ? 22 : 8; height: 8; radius: 4; color: index === hero.idx ? "#fff" : Qt.rgba(1, 1, 1, 0.35)
+                                Rectangle { width: index === hero.idx ? 22 : 8; height: 8; radius: 4; color: index === hero.idx ? "#fff" : Qt.rgba(1.000, 1.000, 1.000, 0.35)
                                     Behavior on width { NumberAnimation { duration: 250 } } } }
                         }
                     }
@@ -412,7 +412,7 @@ ApplicationWindow {
                     RowLayout {
                         visible: debCol.d && debCol.d.ok
                         spacing: 28
-                        AppIcon { app: debCol.d && debCol.d.ok ? { "source": "apt", "pkg": debCol.d.pkg, "icon": debCol.d.pkg, "name": debCol.d.name, "color": "#2a1a36" } : null; size: 150 }
+                        AppIcon { app: debCol.d && debCol.d.ok ? { "source": "apt", "pkg": debCol.d.pkg, "icon": debCol.d.pkg, "name": debCol.d.name, "color": "#1a2b36" } : null; size: 150 }
                         ColumnLayout {
                             spacing: 8; Layout.fillWidth: true
                             Text { text: "PACCHETTO DEBIAN"; color: Theme.dim; font.pixelSize: 12; font.bold: true }

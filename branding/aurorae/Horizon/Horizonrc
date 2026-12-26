@@ -1,6 +1,6 @@
 [General]
-ActiveTextColor=243,234,247
-InactiveTextColor=142,122,155
+ActiveTextColor=234,242,247
+InactiveTextColor=122,142,155
 TitleAlignment=Center
 TitleVerticalAlignment=Center
 Animation=120

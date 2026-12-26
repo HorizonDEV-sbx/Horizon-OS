@@ -17,7 +17,7 @@ Item {
     function onLeave() { active = false }
 
     property int idx: 0
-    readonly property string accent: workstation ? "#68b2f7" : "#cc4df0"
+    readonly property string accent: workstation ? "#68b2f7" : "#1593bf"
     readonly property var gamingSlides: [
         { t: qsTr("Benvenuto su Horizon OS"), s: qsTr("Un sistema leggero, pensato per giocare. Ancora qualche minuto e sarà pronto.") },
         { t: qsTr("Giochi Windows con Proton"), s: qsTr("Steam e Proton fanno girare migliaia di giochi Windows. GameMode e MangoHud sono già configurati.") },
@@ -37,8 +37,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: show.workstation ? "#0b1626" : "#1b0b26" }
-            GradientStop { position: 1.0; color: show.workstation ? "#060b12" : "#0d0612" }
+            GradientStop { position: 0.0; color: show.workstation ? "#0b1626" : "#0b1b26" }
+            GradientStop { position: 1.0; color: show.workstation ? "#060b12" : "#060d12" }
         }
     }
 
@@ -76,7 +76,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: show.slides[show.idx].s
-            color: show.workstation ? "#c6d5e4" : "#d9c6e4"; font.pixelSize: 18
+            color: show.workstation ? "#c6d5e4" : "#c6d8e4"; font.pixelSize: 18
         }
         Row {
             Layout.alignment: Qt.AlignHCenter
@@ -85,7 +85,7 @@ Item {
                 model: show.slides.length
                 Rectangle {
                     width: index === show.idx ? 28 : 10; height: 10; radius: 5
-                    color: index === show.idx ? show.accent : (show.workstation ? "#2f4459" : "#4a2f59")
+                    color: index === show.idx ? show.accent : (show.workstation ? "#2f4459" : "#2f4859")
                     Behavior on width { NumberAnimation { duration: 300 } }
                 }
             }

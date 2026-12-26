@@ -10,7 +10,7 @@ import QtQuick.Layouts
 
 Rectangle {
     id: page
-    color: workstation ? "#08111b" : "#120818"
+    color: workstation ? "#08111b" : "#081218"
 
     property bool workstation: false
     function onActivate() {
@@ -40,7 +40,7 @@ Rectangle {
             Layout.maximumWidth: 760
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            color: page.workstation ? "#c6d5e4" : "#d9c6e4"; font.pixelSize: 17
+            color: page.workstation ? "#c6d5e4" : "#c6d8e4"; font.pixelSize: 17
             text: config.failed
                   ? (config.failureMessage + "\n" + config.failureDetails)
                   : qsTr("%1 è pronto. Rimuovi il supporto di installazione quando il PC si spegne e si riavvia.")
@@ -58,10 +58,15 @@ Rectangle {
             }
             background: Rectangle {
                 radius: height / 2
-                color: page.workstation ? (restart.hovered ? "#8cc4f9" : "#68b2f7") : (restart.hovered ? "#d975f3" : "#cc4df0")
+                color: page.workstation ? (restart.hovered ? "#8cc4f9" : "#68b2f7") : (restart.hovered ? "#1aaee5" : "#1593bf")
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
             onClicked: config.failed ? ViewManager.quit() : config.doRestart(true)
+        }
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("Sviluppato da Horizon")
+            color: "#a9becc"; font.pixelSize: 14
         }
     }
 

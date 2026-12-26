@@ -1,8 +1,8 @@
 {
   "KPlugin": {
-    "Authors": [{ "Name": "Horizon OS" }],
+    "Authors": [{ "Name": "Horizon" }],
     "Id": "Horizon",
     "License": "Proprietà del progetto Horizon OS",
-    "Name": "Horizon"
+    "Name": "Horizon Sunrise"
   }
 }

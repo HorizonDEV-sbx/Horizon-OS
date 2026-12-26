@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Icona Start: il sole di Sunrise sull'orizzonte -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="30" fill="#06151d"/>
+  <circle cx="32" cy="31" r="15" fill="#ffde59"/>
+  <g stroke="#ffffff" stroke-width="3" stroke-linecap="round"><path d="M12 33H52"/><path d="M19 41H45"/></g>
+</svg>

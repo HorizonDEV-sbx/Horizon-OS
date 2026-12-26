@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Horizon OS: pulsante Start della barra (icona del menu Kickoff, a pillola come nel riferimento UI) -->
 <svg xmlns="http://www.w3.org/2000/svg" width="176" height="56" viewBox="0 0 176 56">
-  <rect x="0" y="0" width="176" height="56" rx="28" fill="#cc4df0" fill-opacity="0.72"/>
-  <circle cx="28" cy="28" r="20" fill="#0d0612"/>
-  <circle cx="28" cy="28" r="10.5" fill="none" stroke="#f3e6f7" stroke-width="4.5"/>
-  <text x="60" y="38" font-family="Noto Sans, sans-serif" font-size="28" font-weight="700" fill="#f3e6f7">Start</text>
+  <rect x="0" y="0" width="176" height="56" rx="28" fill="#1593bf" fill-opacity="0.78"/>
+  <circle cx="28" cy="28" r="20" fill="#06151d"/>
+  <circle cx="28" cy="27" r="10.500" fill="#ffde59"/>
+  <g stroke="#ffffff" stroke-width="2.500" stroke-linecap="round"><path d="M14 29H42"/><path d="M19 35H37"/></g>
+  <text x="60" y="38" font-family="Noto Sans, sans-serif" font-size="28" font-weight="700" fill="#ffffff">Start</text>
 </svg>

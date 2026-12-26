@@ -39,8 +39,8 @@ ApplicationWindow {
             Layout.preferredHeight: 170
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#3b1350" }
-                GradientStop { position: 1; color: "#1a0b24" }
+                GradientStop { position: 0; color: "#133850" }
+                GradientStop { position: 1; color: "#0b1a24" }
             }
             RowLayout {
                 anchors.fill: parent; anchors.margins: 28; spacing: 22
@@ -112,7 +112,7 @@ ApplicationWindow {
                             Text { text: modelData.title; color: Theme.text; font.pixelSize: 16; font.bold: true }
                             Item { Layout.fillWidth: true }
                             Rectangle {
-                                radius: 10; color: Qt.rgba(1, 1, 1, 0.06)
+                                radius: 10; color: Qt.rgba(1.000, 1.000, 1.000, 0.06)
                                 implicitWidth: st.implicitWidth + 18; implicitHeight: 22
                                 Text { id: st; anchors.centerIn: parent; text: win.statusLabel(modelData.status); color: win.statusColor(modelData.status); font.pixelSize: 12; font.bold: true }
                             }

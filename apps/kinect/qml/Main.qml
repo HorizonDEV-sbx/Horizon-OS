@@ -38,14 +38,14 @@ ApplicationWindow {
             Layout.preferredHeight: 170
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#3b1350" }
-                GradientStop { position: 1; color: "#1a0b24" }
+                GradientStop { position: 0; color: "#133850" }
+                GradientStop { position: 1; color: "#0b1a24" }
             }
             RowLayout {
                 anchors.fill: parent; anchors.margins: 28; spacing: 22
                 Rectangle {   // icona: PC e tablet
                     width: 92; height: 92; radius: 26
-                    color: win.on ? Theme.accent : Qt.rgba(1, 1, 1, 0.08)
+                    color: win.on ? Theme.accent : Qt.rgba(1.000, 1.000, 1.000, 0.08)
                     Behavior on color { ColorAnimation { duration: 250 } }
                     Image {
                         anchors.centerIn: parent; width: 60; height: 60
@@ -388,7 +388,7 @@ ApplicationWindow {
             HoverHandler { id: barHover }
             Rectangle {
                 width: parent.width; height: 44; y: bar.shown ? 6 : -60; radius: 14
-                color: Qt.rgba(0.08, 0.04, 0.1, 0.92); border.color: Theme.border
+                color: Qt.rgba(0.040, 0.076, 0.100, 0.92); border.color: Theme.border
                 Behavior on y { NumberAnimation { duration: 150 } }
                 Row {
                     id: barRow

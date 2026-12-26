@@ -12,7 +12,7 @@ import "gpu-detected.js" as Detected
 
 Rectangle {
     id: page
-    color: "#120818"
+    color: "#081218"
 
     // Horizon Workstation usa sempre i driver generici (scelta fatta nella pagina precedente)
     property bool workstation: false
@@ -38,7 +38,7 @@ Rectangle {
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             radius: 18
-            color: Qt.rgba(1, 1, 1, 0.06)
+            color: Qt.rgba(1.000, 1.000, 1.000, 0.06)
             implicitWidth: detectedText.implicitWidth + 40
             implicitHeight: 44
             Text {
@@ -47,7 +47,7 @@ Rectangle {
                 text: page.workstation
                       ? qsTr("Horizon Workstation usa i driver generici open source  ·  GPU: %1").arg(Detected.summary)
                       : qsTr("GPU rilevata: %1").arg(Detected.summary)
-                color: "#f1c8fb"; font.pixelSize: 16
+                color: "#6acaf0"; font.pixelSize: 16
             }
         }
 

@@ -14,7 +14,7 @@ import "systems-detected.js" as Found
 
 Rectangle {
     id: page
-    color: "#120818"
+    color: "#081218"
 
     readonly property var systems: Found.systems || []
     property string switching: ""
@@ -75,7 +75,7 @@ Rectangle {
                 text: page.systems.length
                       ? qsTr("Ho trovato altri sistemi su questo PC. Puoi installare Horizon OS senza perdere i tuoi file.")
                       : qsTr("Non ho trovato altri sistemi su questo PC.")
-                color: "#cbb7d6"; font.pixelSize: 15
+                color: "#b7cad6"; font.pixelSize: 15
             }
         }
 
@@ -117,7 +117,7 @@ Rectangle {
                         subtitle: info.subtitle + (modelData.problem ? "\n\n" + qsTr("Non disponibile: %1.").arg(modelData.problem) : "")
                         badge: info.badge
                         features: info.features
-                        accent: modelData.kind === "windows" ? "#68b2f7" : "#cc4df0"
+                        accent: modelData.kind === "windows" ? "#68b2f7" : "#1593bf"
                         dimmed: !modelData.erase && (!!modelData.none || !modelData.ok)
                         selected: !!modelData.erase && config.packageChoice === "erase" && page.switching === ""
                         onPicked: function(id) {
@@ -134,7 +134,7 @@ Rectangle {
             Layout.preferredWidth: Math.min(page.width - 80, 1100)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            color: "#a993b6"; font.pixelSize: 13
+            color: "#93a8b6"; font.pixelSize: 13
             text: qsTr("Con \"Installa e conserva tutto\" i tuoi file restano dove sono, ma è sempre una buona idea " +
                        "farne prima una copia su una chiavetta o un disco esterno.")
         }
@@ -143,7 +143,7 @@ Rectangle {
     // Passaggio alla modalità "conserva tutto"
     Rectangle {
         anchors.fill: parent
-        color: "#120818"
+        color: "#081218"
         opacity: page.switching !== "" ? 0.92 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 200 } }

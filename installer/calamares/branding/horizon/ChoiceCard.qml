@@ -14,14 +14,14 @@ Rectangle {
     property bool dimmed: false    // non selezionabile (es. driver NVIDIA in Horizon Workstation)
     signal picked(string id)
 
-    property color accent: "#cc4df0"   // Workstation: blu #68b2f7
+    property color accent: "#1593bf"   // Workstation: blu #68b2f7
 
     implicitWidth: 340
     implicitHeight: 420
     radius: 28
-    color: selected ? Qt.rgba(accent.r, accent.g, accent.b, 0.22) : Qt.rgba(1, 1, 1, area.containsMouse ? 0.08 : 0.05)
+    color: selected ? Qt.rgba(accent.r, accent.g, accent.b, 0.22) : Qt.rgba(1.000, 1.000, 1.000, area.containsMouse ? 0.08 : 0.05)
     border.width: selected ? 2 : 1
-    border.color: selected ? accent : Qt.rgba(1, 1, 1, 0.12)
+    border.color: selected ? accent : Qt.rgba(1.000, 1.000, 1.000, 0.12)
     Behavior on color { ColorAnimation { duration: 200 } }
     Behavior on border.color { ColorAnimation { duration: 200 } }
 
@@ -78,17 +78,17 @@ Rectangle {
         }
         Text {
             text: card.subtitle
-            color: "#d9c6e4"
+            color: "#c6d8e4"
             font.pixelSize: 14
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
-        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1.000, 1.000, 1.000, 0.1) }
         Repeater {
             model: card.features
             Text {
                 text: "•  " + modelData
-                color: "#efe3f4"
+                color: "#e3edf4"
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
@@ -100,7 +100,7 @@ Rectangle {
             width: 26; height: 26; radius: 13
             color: "transparent"
             border.width: 2
-            border.color: card.selected ? card.accent : Qt.rgba(1, 1, 1, 0.3)
+            border.color: card.selected ? card.accent : Qt.rgba(1.000, 1.000, 1.000, 0.3)
             Rectangle {
                 anchors.centerIn: parent
                 width: card.selected ? 14 : 0; height: width; radius: width / 2
@@ -112,7 +112,7 @@ Rectangle {
 
     Rectangle {
         anchors.fill: parent; radius: parent.radius
-        color: "#120818"; opacity: card.dimmed ? 0.65 : 0
+        color: "#081218"; opacity: card.dimmed ? 0.65 : 0
         Behavior on opacity { NumberAnimation { duration: 200 } }
     }
 }

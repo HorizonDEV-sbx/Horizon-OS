@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Icona di Horizon OS Sunrise: il logo (logo-pieno.svg) con angoli arrotondati e tratti leggibili in piccolo. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs><linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38b6ff"/><stop offset="1" stop-color="#33c9c1"/></linearGradient></defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#cielo)"/>
+  <circle cx="128" cy="126" r="58" fill="#ffde59"/>
+  <g stroke="#ffffff" stroke-width="5" stroke-linecap="round">
+    <path d="M30 130H226"/><path d="M52 156H204"/><path d="M80 180H176"/>
+  </g>
+  <path d="M108 100L130 90H138V156H126V105L108 112Z" fill="#ffffff"/>
+</svg>

@@ -15,7 +15,7 @@ Legenda: ✅ verificato · 🟡 verificato solo in VM (QEMU TCG, Mac Apple Silic
 | Sistema installato si avvia con Secure Boot | 🟡 | MAX: "SecureBoot enabled" sul sistema installato |
 | Nessuna modalità "Prova" | ✅ | GRUB senza voce Prova; il live avvia solo l'installer, chiuderlo spegne |
 | Splash con logo | 🟡 | screenshot Plymouth (`make test-splash`) |
-| Tema viola #cc4df0 | 🟡 | schema HorizonDark, GRUB, Plymouth, installer, app |
+| Tema Sunrise #1593bf (e Horizon Viola) | 🟡 | schema HorizonDark, GRUB, Plymouth, installer, app |
 | Barra in basso semi-trasparente | 🟡 | `panelOpacity=2`, `floating=1` in plasmashellrc + screenshot |
 | Widget sulla Home Screen | 🟡 | orologio grande + calendario |
 | Selettore GPU nell'installer | 🟡 | pagina "Driver grafici" con rilevamento via lspci |

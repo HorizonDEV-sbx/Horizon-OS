@@ -28,13 +28,10 @@ rm -f "$CHROOT/etc/calamares/windows/modules/partition.conf"
 install -m644 "$I/windows/partition.conf" "$CHROOT/etc/calamares/windows/modules/partition.conf"
 install -m644 "$I"/calamares/branding/horizon/* "$CHROOT/etc/calamares/branding/horizon/"
 BR=$CHROOT/etc/calamares/branding/horizon
-sed -i "s/@VERSION@/$HORIZON_VERSION/g; s/@SHORT@/$(echo "$HORIZON_VERSION" | cut -d. -f1-2)/g" "$BR/branding.desc"
-LOGO_SVG=$(ls "$SRC/branding/assets/logo.svg" 2>/dev/null || echo "$SRC/branding/assets/PLACEHOLDER-logo.svg")
-rsvg-convert -w 256 -h 256 -o "$BR/logo.png" "$LOGO_SVG"
-# Logo blu per Horizon Workstation (stessa conversione di colore della variante, build/variant.py)
-python3 -c "import sys; sys.path.insert(0, sys.argv[1]); from variant import Shift; Shift('#68b2f7').image(sys.argv[2], sys.argv[3])" \
-  "$SRC/build" "$BR/logo.png" "$BR/logo-workstation.png"
-[[ -f $BR/logo-workstation.png ]] || cp "$BR/logo.png" "$BR/logo-workstation.png"
+sed -i "s/@VERSION@/$HORIZON_VERSION/g; s/@SHORT@/$HORIZON_RELEASE $HORIZON_CODENAME/g" "$BR/branding.desc"
+LOGO_SVG=$SRC/branding/assets/logo.svg
+rsvg-convert -w 512 -h 512 -o "$BR/logo.png" "$LOGO_SVG"
+cp "$BR/logo.png" "$BR/logo-workstation.png"   # il logo di Sunrise è lo stesso per Workstation
 install -m644 "$CHROOT/usr/share/wallpapers/Horizon/contents/images/wallpaper.jpg" "$BR/wallpaper.jpg"
 
 # Script dell'installer, profili, software di terze parti

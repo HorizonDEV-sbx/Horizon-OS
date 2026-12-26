@@ -59,8 +59,8 @@ ApplicationWindow {
             Layout.preferredHeight: 190
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#3b1350" }
-                GradientStop { position: 1; color: "#1a0b24" }
+                GradientStop { position: 0; color: "#133850" }
+                GradientStop { position: 1; color: "#0b1a24" }
             }
             RowLayout {
                 anchors.fill: parent; anchors.margins: 28; spacing: 24
@@ -68,7 +68,7 @@ ApplicationWindow {
                     width: 100; height: 100
                     Rectangle {   // anello di avanzamento
                         anchors.fill: parent; radius: 50; color: "transparent"
-                        border.width: 6; border.color: Qt.rgba(1, 1, 1, 0.12)
+                        border.width: 6; border.color: Qt.rgba(1.000, 1.000, 1.000, 0.12)
                     }
                     Canvas {
                         id: ring
@@ -276,7 +276,7 @@ ApplicationWindow {
                                 }
                             }
                             Rectangle {
-                                radius: 10; color: Qt.rgba(1, 1, 1, 0.06)
+                                radius: 10; color: Qt.rgba(1.000, 1.000, 1.000, 0.06)
                                 implicitWidth: sl.implicitWidth + 18; implicitHeight: 24
                                 Text { id: sl; anchors.centerIn: parent; text: win.stateLabel(modelData); color: win.stateColor(modelData); font.pixelSize: 12; font.bold: true }
                             }

@@ -3,9 +3,9 @@
 
   variant.py CHROOT NAME ACCENT WALLPAPER LISTFILE [LISTFILE...]
 
-Legge i file di Horizon (stesse liste di horizon-os-core) e porta tutte le tinte viola sulla
+Legge i file di Horizon (stesse liste di horizon-os-core) e porta tutte le tinte azzurre di Sunrise sulla
 tinta del nuovo colore principale, mantenendo luminosità e saturazione (sfondi scuri, testi
-tenui, bordi). Il colore principale #cc4df0 diventa esattamente ACCENT. Gestisce colori
+tenui, bordi). Il colore principale #1593bf diventa esattamente ACCENT. Gestisce colori
 #rrggbb, Qt.rgba(r, g, b, a), terne "r,g,b" dei file colore KDE, i colori di Plymouth e le
 immagini PNG (icone, splash, GRUB). Gli sfondi .jpg vengono sostituiti da WALLPAPER.
 
@@ -21,9 +21,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mkcore import expand  # noqa: E402
 
-BASE_ACCENT = "#cc4df0"
-PURPLE = (250 / 360, 335 / 360)      # tinte considerate "viola Horizon"
-NEUTRAL_HUE = 216 / 360               # tinta dei toni scuri/tenui della variante (blu notte)
+BASE_ACCENT = "#1593bf"
+BASE_HUES = (184 / 360, 208 / 360)    # tinte considerate "azzurro Sunrise" (il giallo del logo non cambia)
+NEUTRAL_HUE = {"workstation": 216 / 360, "viola": 282 / 360}   # tinta dei toni scuri/tenui della variante
 TEXT_EXT = {".svg", ".qml", ".colors", ".txt", ".conf", ".script", ".plymouth", ".json", ".py",
             ".qss", ".css", ".desktop", ".user", ".js", ""}
 
@@ -38,7 +38,8 @@ def rgb2hex(rgb):
 
 
 class Shift:
-    def __init__(self, accent):
+    def __init__(self, accent, neutral=NEUTRAL_HUE["workstation"]):
+        self.neutral = neutral
         bh, bl, bs = colorsys.rgb_to_hls(*hex2rgb(BASE_ACCENT))
         th, tl, ts = colorsys.rgb_to_hls(*hex2rgb(accent))
         self.dh, self.th = th - bh, th
@@ -50,14 +51,14 @@ class Shift:
         if max(abs(a - b) for a, b in zip(rgb, self.base)) < 2 / 255:
             return self.accent
         h, l, s = colorsys.rgb_to_hls(*rgb)
-        if s < 0.10 or not (PURPLE[0] <= h <= PURPLE[1]):
+        if s < 0.10 or not (BASE_HUES[0] <= h <= BASE_HUES[1]):
             return rgb
-        vivid = s > 0.5 and l > 0.35          # accenti e loro varianti (hover, badge)
+        vivid = s > 0.5 and 0.35 < l < 0.9          # accenti e loro varianti (hover, badge)
         if vivid:
             h = (h + self.dh) % 1
             l, s = min(0.92, l + self.dl), min(1, s + self.ds)
         else:                                  # sfondi, bordi e testi tenui: blu notte, come lo sfondo
-            h = NEUTRAL_HUE
+            h = self.neutral
         return colorsys.hls_to_rgb(h, l, s)
 
     def text(self, t):
@@ -116,15 +117,17 @@ def main():
     out = os.path.join(chroot, "usr/share/horizon/variants", name)
     shutil.rmtree(out, ignore_errors=True)
     root = os.path.join(out, "root")
-    sh = Shift(accent)
+    sh = Shift(accent, NEUTRAL_HUE.get(name, NEUTRAL_HUE["workstation"]))
     n_text = n_img = n_wall = 0
     for rel in expand(chroot, patterns):
         src = os.path.join(chroot, rel)
         if os.path.islink(src):
             continue
+        if "logo" in os.path.basename(rel) or "viola" in rel.lower():   # il logo è uno solo; il tema viola resta viola
+            continue
         dst = os.path.join(root, rel)
         ext = os.path.splitext(rel)[1].lower()
-        if ext in (".jpg", ".jpeg") and ("wallpapers/Horizon" in rel or "grub/themes/horizon" in rel):
+        if ext in (".jpg", ".jpeg") and ("wallpapers/Horizon/" in rel or "grub/themes/horizon" in rel):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             if os.path.basename(rel).startswith("screenshot"):   # anteprima del selettore: piccola
                 from PIL import Image

@@ -9,7 +9,7 @@ Rectangle {
     width: size; height: size
     radius: size * 0.24
     color: app && app.color ? app.color : Theme.card
-    border.color: Qt.rgba(1, 1, 1, 0.08)
+    border.color: Qt.rgba(1.000, 1.000, 1.000, 0.08)
     clip: true
     Image {
         id: img

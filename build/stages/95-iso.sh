@@ -20,7 +20,7 @@ cp "$MOKMGR"   "$ISODIR/EFI/boot/mmx64.efi"
 
 # Configurazione GRUB del supporto live
 cp "$SRC/build/iso/grub.cfg" "$ISODIR/boot/grub/grub.cfg"
-sed -i "s/@NAME@/$HORIZON_NAME/g" "$ISODIR/boot/grub/grub.cfg"
+sed -i "s/@NAME@/$HORIZON_NAME $HORIZON_RELEASE $HORIZON_CODENAME/g" "$ISODIR/boot/grub/grub.cfg"
 # Tema GRUB generato dallo stage 40 (stesso tema del sistema installato)
 if [[ -d "$CHROOT/usr/share/grub/themes/horizon" ]]; then
   mkdir -p "$ISODIR/boot/grub/themes"
@@ -58,4 +58,10 @@ xorriso -as mkisofs -r -V "$ISO_LABEL" -o "$OUT/$ISO_NAME" \
   "$ISODIR"
 
 ( cd "$OUT" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
+# Firma della ISO: Horizon Recovery la controlla prima di reinstallare Horizon OS
+if [[ -f $SRC/keys/horizon-update.key ]]; then
+  openssl pkeyutl -sign -inkey "$SRC/keys/horizon-update.key" -rawin -in "$OUT/$ISO_NAME.sha256" -out "$OUT/$ISO_NAME.sha256.sig"
+else
+  log "ATTENZIONE: manca keys/horizon-update.key, la ISO non è firmata"
+fi
 log "ISO: $OUT/$ISO_NAME ($(du -h "$OUT/$ISO_NAME" | cut -f1))"
