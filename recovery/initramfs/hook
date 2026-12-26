@@ -1,0 +1,8 @@
+#!/bin/sh
+PREREQ=""
+case $1 in prereqs) echo "$PREREQ"; exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/sbin/losetup /usr/sbin/losetup
+copy_exec /usr/bin/mount /usr/bin/mount
+manual_add_modules loop squashfs overlay isofs ext4 btrfs xfs vfat nls_cp437 nls_iso8859-1 nls_utf8 udf
+exit 0

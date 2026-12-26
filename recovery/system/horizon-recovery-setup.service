@@ -1,0 +1,11 @@
+[Unit]
+Description=Horizon Recovery (tastiera, reti salvate, diagnostica)
+Before=NetworkManager.service horizon-recovery-ui.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/horizon-recovery/setup
+
+[Install]
+WantedBy=multi-user.target
