@@ -193,6 +193,9 @@ def cmd_start(a):
     if a.iso and a.boot != "disk":
         cmd += ["-drive", f"file={a.iso},media=cdrom,readonly=on,if=none,id=cd0",
                 "-device", "ahci,id=ahci", "-device", "ide-cd,drive=cd0,bus=ahci.0,bootindex=0"]
+    if os.environ.get("HZ_USB"):          # es. HZ_USB=chiavetta.img: seconda chiavetta USB (immagine raw, sola lettura)
+        cmd += ["-drive", f"file={os.environ['HZ_USB']},if=none,id=usb1,format=raw,readonly=on",
+                "-device", "usb-storage,drive=usb1,removable=on"]
     if a.mode == "bios":
         cmd += ["-machine", "q35"]
     else:
