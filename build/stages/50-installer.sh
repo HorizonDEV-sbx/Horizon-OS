@@ -26,6 +26,13 @@ for c in keep windows; do
 done
 rm -f "$CHROOT/etc/calamares/windows/modules/partition.conf"
 install -m644 "$I/windows/partition.conf" "$CHROOT/etc/calamares/windows/modules/partition.conf"
+# run-installer apre Calamares con "-c": allora cerca i file QML solo lì dentro e senza "qml" non parte
+for d in "" /keep /windows; do ln -sfn /usr/share/calamares/qml "$CHROOT/etc/calamares$d/qml"; done
+[[ -d $CHROOT/usr/share/calamares/qml ]] || die "manca /usr/share/calamares/qml: l'installer non partirebbe"
+# In modalità "conserva" il lavoro di partition e mount lo fa horizonkeep: senza questo Calamares si rifiuta di partire
+for m in bootloader unpackfs; do
+  sed -i '/^requiredModules:/d' "$CHROOT/usr/lib/x86_64-linux-gnu/calamares/modules/$m/module.desc"
+done
 install -m644 "$I"/calamares/branding/horizon/* "$CHROOT/etc/calamares/branding/horizon/"
 BR=$CHROOT/etc/calamares/branding/horizon
 sed -i "s/@VERSION@/$HORIZON_VERSION/g; s/@SHORT@/$HORIZON_RELEASE $HORIZON_CODENAME/g" "$BR/branding.desc"

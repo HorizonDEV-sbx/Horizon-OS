@@ -172,7 +172,7 @@ def cmd_start(a):
     load_state_for_q.state = st
     if os.path.exists(st["serial_log"]) and not a.keep_log:
         os.remove(st["serial_log"])
-    cmd = ["qemu-system-x86_64", "-m", str(a.mem), "-smp", "4", "-cpu", "max",
+    cmd = ["qemu-system-x86_64", "-m", str(a.mem), "-smp", os.environ.get("HZ_SMP", "4"), "-cpu", "max",
            "-accel", "tcg,thread=multi,tb-size=1024", "-display", "none",
            "-vga", "none", "-device", "VGA,edid=on,xres=1920,yres=1080",
            "-device", "qemu-xhci", "-device", "usb-tablet",

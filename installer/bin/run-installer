@@ -16,6 +16,21 @@ fi
 sudo "$HZ/detect-gpu" | sudo tee -a /var/log/horizon-installer.log
 sudo "$HZ/detect-systems" 2>&1 | sudo tee -a /var/log/horizon-installer.log
 sudo mkdir -p /run/horizon-installer
+# Tastiera: Calamares (root) scrive qui il layout scelto (modules/keyboard.conf), ma non può avvisare KWin, che gira
+# con l'utente del sistema live: lo facciamo noi. Senza, si scriverebbe sempre con la tastiera americana.
+# (Non in /etc/xdg: KConfig lo leggerebbe come predefinito e non segnalerebbe nessun cambiamento.)
+KX=/run/horizon-installer/kxkbrc
+sudo mkdir -p /root/.config; sudo ln -sfn "$KX" /root/.config/kxkbrc
+printf '[Layout]\nLayoutList=us\nModel=pc105\nUse=true\nVariantList=\n' | sudo tee "$KX" >/dev/null
+( last=""
+  while sleep 0.3; do
+    now=$(<"$KX")
+    [[ $now == *LayoutList=?* && $now != "$last" ]] || continue
+    last=$now
+    for k in Model VariantList LayoutList; do
+      kwriteconfig6 --notify --file kxkbrc --group Layout --key "$k" "$(sed -n "s/^$k=//p" "$KX")"
+    done
+  done ) &
 
 conf=/etc/calamares
 while :; do
@@ -26,7 +41,8 @@ while :; do
     done ) &
   watcher=$!
   sudo -E env HOME=/root QT_QPA_PLATFORMTHEME=kde XDG_CURRENT_DESKTOP=KDE QML_XHR_ALLOW_FILE_WRITE=1 \
-    calamares -d -c "$conf" >/dev/null 2>&1
+    calamares -d -c "$conf" 2>&1 | sudo tee /var/log/horizon-calamares.log >/dev/null
+  rc=${PIPESTATUS[0]}
   kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
   [[ -s $NEXT && ! -e /run/horizon-install-done ]] || break
   mode=$(sudo python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("mode",""))' "$NEXT")
@@ -49,6 +65,11 @@ done
 # Installazione completata -> riavvio nel sistema installato; installer chiuso prima -> spegnimento.
 if [[ -e /run/horizon-install-done ]]; then
   sudo systemctl reboot
+elif (( rc != 0 && rc != 143 )); then
+  # l'installer si è chiuso per un errore: mostrarlo, non spegnere il PC senza dire nulla
+  echo "[$(date +%T)] run-installer: Calamares terminato con errore $rc" | sudo tee -a /var/log/horizon-installer.log
+  "$HZ/show-error" "$rc" /var/log/horizon-calamares.log
+  sudo systemctl poweroff
 else
   sudo systemctl poweroff
 fi
