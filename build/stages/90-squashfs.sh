@@ -1,5 +1,11 @@
 # Stage 90: pulizia del chroot e creazione del filesystem live (squashfs)
 chroot_mount
+# Resta solo il kernel più recente: dopo un aggiornamento nel chroot APT tiene anche il precedente (~250 MB in più)
+newest=$(ls "$CHROOT/boot" | sed -n 's/^vmlinuz-//p' | sort -V | tail -1)
+old=$(in_chroot dpkg-query -W -f='${Package} ${db:Status-Status}\n' 'linux-*' | awk '$2=="installed"{print $1}' \
+  | grep -E -- '-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+(-generic)?$' | grep -vF -- "-${newest%-generic}" || true)
+[[ -z $old ]] || { log "tolgo i kernel vecchi: $(echo $old)"; in_chroot apt-get -y purge $old; }
+rm -f "$CHROOT"/boot/*.dpkg-bak "$CHROOT"/boot/*.new
 in_chroot apt-get -y autoremove --purge
 # I .deb scaricati servono alla ISO di aggiornamento (stage 97): li conserviamo fuori dal chroot
 mkdir -p "$WORK/debcache"
