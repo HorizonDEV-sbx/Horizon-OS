@@ -1,0 +1,2 @@
+# Horizon SoftLock: avviso quando si collega una chiavetta di installazione (non viene montata)
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_TYPE}=="?*", RUN+="/usr/lib/horizon/apps/softlock/engine.py usb"

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Horizon SoftLock
+Comment=Blocco contro l'installazione di un altro sistema sopra Horizon OS
+Exec=horizon-softlock-gui
+Icon=horizon-softlock
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-Weight=6
+X-KDE-Keywords=softlock,blocco,protezione,usb,installazione,horizon

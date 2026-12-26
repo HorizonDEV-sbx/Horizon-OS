@@ -1,0 +1,6 @@
+[Unit]
+Description=Horizon SoftLock: avviso
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/horizon-softlock notify

@@ -27,6 +27,8 @@ Window {
     property string planError: ""
     property string error: ""
     property bool waiting: false
+    property bool unlocking: false          // SoftLock appena disattivato: rifà il piano quando arrivano i dischi
+    readonly property bool softlock: disk !== null && disk.softlock === true && os !== "horizon"
     property int pct: 0
     property string step: ""
     property var isoFiles: []
@@ -88,6 +90,10 @@ Window {
             } else if (cmd === "plan") {
                 win.waiting = false
                 if (err) win.planError = err; else { win.plan = JSON.parse(data); sizeSlider.value = win.plan.os_size }
+            } else if (cmd === "softlock-off") {
+                if (err) { win.waiting = false; win.planError = err } else backend.call("status", "", "")
+            } else if (cmd === "status") {
+                if (win.page === "setup" && win.unlocking) { win.unlocking = false; win.replan() }
             } else if (cmd === "wifi-list") {
                 win.nets = data ? JSON.parse(data) : []; netPopup.scanning = false
             } else if (cmd === "wifi-connect") {
@@ -273,6 +279,8 @@ Window {
                           + (win.os === "horizon" ? "Nell'installer scegli «Installa e conserva tutto»." : win.osName + " va nello spazio libero.") }
                 ModeCard { value: "erase"; heading: "Cancella il disco"; body: "Si cancella tutto: file, programmi e ogni altro sistema su " + (win.disk ? win.disk.model + " (" + win.gb(win.disk.size) + ")" : "questo disco") + ". Non si può tornare indietro." }
             }
+            HButton { visible: win.softlock; enabled: !win.waiting; text: "Disattiva Horizon SoftLock"
+                      onClicked: { win.planError = ""; win.waiting = true; win.unlocking = true; backend.call("softlock-off", win.disk.path, "") } }
             Text { visible: win.planError !== ""; text: win.planError; color: "#ffc46b"; font.pixelSize: 15; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             ColumnLayout {
                 visible: win.plan !== null; spacing: 8; Layout.fillWidth: true

@@ -41,3 +41,5 @@ usr/share/plasma/desktoptheme/horizon-viola
 usr/share/wallpapers/HorizonViola
 usr/share/initramfs-tools/hooks/horizon-uninstall
 usr/share/initramfs-tools/scripts/local-bottom/horizon-uninstall
+etc/udev/rules.d/61-horizon-softlock.rules
+usr/share/plasma/systemsettings/externalmodules/horizon-softlock-settings.desktop

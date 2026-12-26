@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prova del motore di Horizon Recovery su dischi finti (file immagine collegati con loop), dentro un container privilegiato:
-   docker run --rm --privileged -v /dev:/dev -v horizon-os-work:/work -v "$PWD":/src --entrypoint python3 horizon-os-builder /src/tests/recovery-disk-test.py linux|windows|erase|errore
+   docker run --rm --privileged -v /dev:/dev -v horizon-os-work:/work -v "$PWD":/src --entrypoint python3 horizon-os-builder /src/tests/recovery-disk-test.py linux|windows|erase|errore|softlock
 Si usa il chroot della Recovery (stessi programmi della versione vera). Non tocca dischi reali: lsblk viene limitato al disco finto."""
 import json, os, shutil, subprocess, sys, types
 CH, GIB, MIB = "/work/recovery/chroot", 1 << 30, 1 << 20
@@ -16,7 +16,7 @@ if not os.path.exists("/.hz-in"):                       # prepara e rientra nel 
     subprocess.run(["mount", "-t", "tmpfs", "r", T + "/r/run"], check=True)
     os.makedirs("/hzimg"); os.makedirs(T + "/r/img"); subprocess.run(["mount", "--bind", "/hzimg", T + "/r/img"], check=True)   # immagini su disco, non in RAM
     open(T + "/r/.hz-in", "w").close()
-    shutil.copytree("/src/recovery/app", T + "/r/app"); shutil.copy(__file__, T + "/r/t.py")
+    shutil.copytree("/src/recovery/app", T + "/r/app"); shutil.copy(__file__, T + "/r/t.py"); shutil.copytree("/src/apps/softlock", T + "/r/softlock")
     sys.exit(subprocess.run(["chroot", T + "/r", "/usr/bin/python3", "/t.py"] + sys.argv[1:]).returncode)
 
 sys.path.insert(0, "/app")
@@ -75,6 +75,22 @@ try:
            "source": {"type": "file", "dev": usb, "rel": "prova.iso"}, "confirm": "CANCELLA"}
     if case == "errore":
         R.copy_file = lambda *a: (_ for _ in ()).throw(R.Fail("guasto simulato"))
+    if case == "softlock":                                # attributo vero, messo con la partizione montata come sul PC
+        import importlib.util
+        sp = importlib.util.spec_from_file_location("soft", "/softlock/engine.py"); L = importlib.util.module_from_spec(sp); sp.loader.exec_module(L)
+        sh(f"sfdisk --part-attrs {disk} 2 GUID:60; mount {disk}p2 /m; mkdir -p /m/usr/lib/horizon/apps/softlock; touch /m/usr/lib/horizon/apps/softlock/engine.py")
+        L.parts = lambda: [(disk, "2")]
+        flags = lambda: sh(f"sfdisk --part-attrs {disk} 2")
+        L.mark(True); ok("protezione messa, altri attributi tenuti", "RequiredPartition" in flags() and "60" in flags())
+        L.mark(True); sh("umount /m")
+        geo = lambda: next(d for d in R.disks() if d["path"] == disk)
+        ok("la Recovery vede SoftLock", geo()["softlock"] and geo()["home"]["softlock"])
+        try: R.prepare(dict(req)); refused = ""
+        except R.Fail as e: refused = str(e)
+        ok("altro sistema rifiutato", "SoftLock" in refused); ok("disco non toccato", len(geo()["parts"]) == 2)
+        R.softlock_off(disk)
+        ok("tolto dalla Recovery", not geo()["softlock"] and "RequiredPartition" not in flags() and "60" in flags())
+        sh(f"mount {disk}p2 /m"); ok("resta tolto anche in Horizon OS", open("/m/etc/horizon/softlock").read() == "off\n"); sh("umount /m")
     psize = lambda: int(sh(f"blockdev --getsize64 {disk}p2"))
     p0 = psize()
     try:

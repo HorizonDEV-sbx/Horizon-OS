@@ -12,13 +12,13 @@ AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace account uninstall; do
+for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace account uninstall softlock; do
   mkdir -p "$H/apps/$app"
   rsync -a --exclude system --exclude fast --exclude initramfs --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
 install -m644 "$AP/common/python/horizon_common.py" "$AP/common/python/hzaccount.py" "$H/python/"
-chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py" "$H/apps/uninstall/engine.py" \
+chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py" "$H/apps/uninstall/engine.py" "$H/apps/softlock/engine.py" \
   "$H/apps/workspace/agent.py" "$H/apps/account/agent.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
 
@@ -55,6 +55,8 @@ wrapper horizon-vault                /usr/lib/horizon/apps/vault/main.py
 wrapper horizon-workspace            /usr/lib/horizon/apps/workspace/main.py
 wrapper horizon-account              /usr/lib/horizon/apps/account/main.py
 wrapper horizon-uninstall-gui        /usr/lib/horizon/apps/uninstall/main.py
+wrapper horizon-softlock-gui         /usr/lib/horizon/apps/softlock/main.py
+ln -sf /usr/lib/horizon/apps/softlock/engine.py "$B/horizon-softlock"
 ln -sf /usr/lib/horizon/apps/uninstall/engine.py "$B/horizon-uninstall"
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
 ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
@@ -78,7 +80,7 @@ in_chroot gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || tr
 install -m644 "$AP"/neo-diagnostics/system/*.service "$AP"/neo-diagnostics/system/*.timer \
                "$AP"/appstore/system/*.service "$AP"/appstore/system/*.timer "$CHROOT/etc/systemd/system/"
 mkdir -p "$CHROOT/usr/share/polkit-1/actions"
-install -m644 "$AP"/neo-diagnostics/system/*.policy "$AP"/appstore/system/*.policy "$AP"/updater/system/*.policy "$AP"/uninstall/system/*.policy \
+install -m644 "$AP"/neo-diagnostics/system/*.policy "$AP"/appstore/system/*.policy "$AP"/updater/system/*.policy "$AP"/uninstall/system/*.policy "$AP"/softlock/system/*.policy \
   "$CHROOT/usr/share/polkit-1/actions/"
 in_chroot systemctl enable horizon-neo-diagnostics.timer horizon-flatpak-appstream.timer
 
@@ -111,6 +113,14 @@ mkdir -p "$CHROOT/usr/share/plasma/systemsettings/externalmodules" "$CHROOT/etc/
 install -m644 "$AP/account/system/horizon-account-settings.desktop" "$CHROOT/usr/share/plasma/systemsettings/externalmodules/"
 install -m644 "$AP/account/system/horizon-account-welcome.desktop" "$CHROOT/etc/xdg/autostart/"
 install -m644 "$SRC/config/account.conf" "$CHROOT/usr/share/horizon/account.conf"
+
+# Horizon SoftLock (1.0.0): blocco contro l'installazione di un altro sistema, attivo di serie
+install -m644 "$AP/softlock/system/horizon-softlock.service" "$CHROOT/etc/systemd/system/"
+install -m644 "$AP"/softlock/system/horizon-softlock-notify.{path,service} "$CHROOT/usr/lib/systemd/user/"
+install -m644 "$AP/softlock/system/61-horizon-softlock.rules" "$CHROOT/etc/udev/rules.d/"
+install -m644 "$AP/softlock/system/horizon-softlock-settings.desktop" "$CHROOT/usr/share/plasma/systemsettings/externalmodules/"
+in_chroot systemctl enable horizon-softlock.service
+in_chroot systemctl --global enable horizon-softlock-notify.path
 
 # Profili hardware Neo (Fase 7)
 if [[ -d "$SRC/neo" ]]; then

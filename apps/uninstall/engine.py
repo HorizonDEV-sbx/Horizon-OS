@@ -337,7 +337,15 @@ def write_plan(info, want):
         f.flush()
         os.fsync(f.fileno())
     os.rename(f"{WORK}/plan.new", f"{WORK}/plan")
+    softlock()                       # con il piano pronto SoftLock si toglie
     subprocess.run(["sync"], check=False)
+
+
+def softlock():
+    """Horizon SoftLock guarda da solo se c'è un piano: toglie o rimette le protezioni."""
+    p = os.path.join(HERE, "..", "softlock", "engine.py")
+    if os.path.exists(p):
+        subprocess.run([sys.executable, p, "apply"], capture_output=True)
 
 
 def drop_plan():
@@ -369,6 +377,7 @@ def main(argv=None):
             progress(100, "Pronto")
         else:
             drop_plan()
+            softlock()
         say("DONE")
         return 0
     except Fail as e:

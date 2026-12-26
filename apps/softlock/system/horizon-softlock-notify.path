@@ -1,0 +1,8 @@
+[Unit]
+Description=Horizon SoftLock: chiavetta di installazione collegata
+
+[Path]
+PathChanged=/run/horizon/softlock-usb
+
+[Install]
+WantedBy=default.target

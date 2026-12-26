@@ -1,0 +1,14 @@
+[Unit]
+Description=Horizon SoftLock (ordine di avvio e partizioni protette)
+After=local-fs.target
+ConditionPathExists=!/cdrom/casper
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/horizon/apps/softlock/engine.py apply
+ExecStop=/usr/lib/horizon/apps/softlock/engine.py apply
+TimeoutSec=60
+
+[Install]
+WantedBy=multi-user.target

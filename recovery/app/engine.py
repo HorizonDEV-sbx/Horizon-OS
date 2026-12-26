@@ -126,7 +126,7 @@ class Mounted:
 
 
 def lsblk():
-    cols = "NAME,PATH,TYPE,SIZE,MODEL,RM,RO,TRAN,PTTYPE,FSTYPE,LABEL,UUID,PARTLABEL,PARTTYPE,PARTUUID,PARTN,START,LOG-SEC,MOUNTPOINTS"
+    cols = "NAME,PATH,TYPE,SIZE,MODEL,RM,RO,TRAN,PTTYPE,FSTYPE,LABEL,UUID,PARTLABEL,PARTTYPE,PARTUUID,PARTN,PARTFLAGS,START,LOG-SEC,MOUNTPOINTS"
     nodes = json.loads(run("lsblk", "-J", "-b", "-o", cols))["blockdevices"]
     for d in nodes:
         for n in [d] + (d.get("children") or []):
@@ -135,7 +135,7 @@ def lsblk():
             # senza il database di udev lsblk non conosce file system e nomi: li chiede a blkid
             x = dict(ln.split("=", 1) for ln in run("blkid", "-p", "-o", "export", n["path"], check=False).splitlines() if "=" in ln)
             for k, v in (("fstype", "TYPE"), ("label", "LABEL"), ("uuid", "UUID"), ("pttype", "PTTYPE"), ("partlabel", "PART_ENTRY_NAME"),
-                         ("parttype", "PART_ENTRY_TYPE"), ("partuuid", "PART_ENTRY_UUID"), ("partn", "PART_ENTRY_NUMBER")):
+                         ("parttype", "PART_ENTRY_TYPE"), ("partuuid", "PART_ENTRY_UUID"), ("partn", "PART_ENTRY_NUMBER"), ("partflags", "PART_ENTRY_FLAGS")):
                 n[k] = n.get(k) or x.get(v)
     return nodes
 
@@ -145,13 +145,50 @@ def geometry(d):
     sec = int(d.get("log-sec") or 512)
     parts = [{"path": p["path"], "n": int(p.get("partn") or 0), "start": int(p.get("start") or 0) * 512, "size": int(p["size"]),
               "fs": p.get("fstype") or "", "label": p.get("label") or "", "partlabel": p.get("partlabel") or "",
-              "type": (p.get("parttype") or "").upper(), "uuid": p.get("uuid") or "", "partuuid": p.get("partuuid") or "",
+              "type": (p.get("parttype") or "").upper(), "uuid": p.get("uuid") or "", "partuuid": p.get("partuuid") or "", "flags": int(p.get("partflags") or "0", 16),
               "mounted": any(p.get("mountpoints") or [])} for p in d.get("children") or [] if p["type"] == "part"]
     return {"path": d["path"], "size": int(d["size"]), "sector": sec, "table": d.get("pttype") or "", "parts": sorted(parts, key=lambda p: p["start"])}
 
 
 def is_ours(part):
     return part["partlabel"] in (LABEL, WORK_LABEL)
+
+
+def softlock_file(m):
+    """SoftLock attivo secondo il sistema installato in m (serve sui dischi MBR, che non hanno attributi)."""
+    if not os.path.exists(f"{m}/usr/lib/horizon/apps/softlock/engine.py"):
+        return False
+    try:
+        with open(f"{m}/etc/horizon/softlock") as f:
+            return f.read().strip() != "off"
+    except OSError:
+        return True
+
+
+def locked_parts(geo):
+    """Partizioni Linux con l'attributo GPT "RequiredPartition" (bit 0), messo da Horizon SoftLock: si legge anche con il disco cifrato."""
+    return [p for p in geo["parts"] if p.get("flags", 0) & 1 and p["fs"] in ("ext4", "btrfs", "xfs", "crypto_LUKS", "LVM2_member")]
+
+
+def softlock_off(path):
+    geo = next((d for d in disks() if d["path"] == path), None)
+    if not geo or geo["busy"]:
+        raise Fail("il disco non c'è più o è in uso")
+    home = geo["home"]
+    if home and home["softlock"]:
+        for opts in ("rw,subvol=@", "rw"):
+            with Mounted(home["path"], opts) as m:
+                if m and os.path.isdir(f"{m}/etc"):
+                    os.makedirs(f"{m}/etc/horizon", exist_ok=True)
+                    with open(f"{m}/etc/horizon/softlock", "w") as f:
+                        f.write("off\n")
+                    break
+        else:
+            raise Fail("non riesco a scrivere sul disco di Horizon OS")
+    for p in locked_parts(geo):
+        keep = [x for x in re.split(r"[\s,]+", run("sfdisk", "--part-attrs", path, str(p["n"])).strip()) if x and x != "RequiredPartition"]
+        run("sfdisk", "-q", "--no-reread", "--part-attrs", path, str(p["n"]), ",".join(keep))
+    settle(path)
 
 
 def home_of(geo):
@@ -177,7 +214,7 @@ def home_of(geo):
                     users = sorted(u for u in os.listdir(f"{m}/home") if u != "lost+found")
                 except OSError:
                     users = []
-                return {"path": p["path"], "used": used, "min": up(int(used * 1.1) + 2 * GIB), "recovery": rec, "users": users,
+                return {"path": p["path"], "used": used, "min": up(int(used * 1.1) + 2 * GIB), "recovery": rec, "users": users, "softlock": softlock_file(m),
                         "menu": os.path.exists(f"{m}/boot/grub/grub.cfg") and "HZREC-ENTRIES" in open(f"{m}/boot/grub/grub.cfg").read()}
     return None
 
@@ -196,6 +233,7 @@ def disks():
             if p["fs"] in ("ntfs", "BitLocker") and p["size"] > 15 * GIB:
                 others.append("Windows")
         geo.update(model=(d.get("model") or "Disco").strip(), busy=busy, home=home_of(geo), others=sorted(set(others)))
+        geo["softlock"] = bool(locked_parts(geo) or (geo["home"] and geo["home"]["softlock"]))
         out.append(geo)
     return out
 
@@ -654,6 +692,8 @@ def make_plan(req):
         raise Fail("il disco non c'è più")
     if geo["busy"]:
         raise Fail("il disco è in uso: avvia Horizon Recovery da una chiavetta USB oppure con più memoria")
+    if geo["softlock"] and req["os"] != "horizon":
+        raise Fail("Horizon SoftLock è attivo: disattivalo per installare un altro sistema")
     if req["mode"] == "erase" and req["source"].get("type") == "file" and \
             next((f["disk"] for f in files() if f["dev"] == req["source"]["dev"]), "") == geo["path"]:
         raise Fail("il file ISO è sul disco da cancellare: copialo prima su una chiavetta USB")
@@ -856,6 +896,9 @@ def main():
             if not ms_url(args[0]):
                 raise Fail("l'indirizzo non è di Microsoft")
             res = {"size": head_size(args[0])}
+        elif cmd == "softlock-off":
+            softlock_off(args[0])
+            res = {"ok": True}
         elif cmd == "plan":
             res = make_plan(json.load(sys.stdin))[2]
         elif cmd == "prepare":

@@ -16,7 +16,7 @@ Altre repo del progetto: [Horizon-OS-Tablet](https://github.com/HorizonDEV-sbx/H
 
 **Horizon VR Station** (dalla 0.2.8): la VR con un Meta Quest, giochi VR di Steam e desktop del PC nel visore — guida in [docs/VR.md](docs/VR.md).
 
-**Novità della 1.0.0** ([note](releases/1.0.0.md)): nuovo aspetto **Sunrise**, app **Disinstalla Horizon OS** e
+**Novità della 1.0.0** ([note](releases/1.0.0.md)): nuovo aspetto **Sunrise**, app **Disinstalla Horizon OS**, **Horizon SoftLock** e
 **Horizon Recovery** per installare Horizon OS o un altro sistema senza chiavetta ([docs/RECOVERY.md](docs/RECOVERY.md)).
 
 **Novità della 0.3.3** ([note](releases/0.3.3.md)): **Horizon Kinect** molto più veloce (fino a 60 immagini al

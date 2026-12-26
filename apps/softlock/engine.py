@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Horizon SoftLock (1.0.0): evita che un altro sistema venga installato sopra Horizon OS per sbaglio o di nascosto.
+
+  horizon-softlock status [--json]      attivo o no, e cosa protegge
+  sudo horizon-softlock on | off        attiva o disattiva
+  sudo horizon-softlock apply           rimette le protezioni (all'avvio e allo spegnimento)
+
+Con SoftLock attivo:
+  - le chiavette USB e la rete stanno dopo i sistemi installati nell'ordine di avvio UEFI;
+  - le partizioni di Horizon OS hanno l'attributo GPT "RequiredPartition" (richiesta dal PC);
+  - collegando una chiavetta di installazione arriva un avviso;
+  - Horizon Recovery non prepara un altro sistema finché SoftLock non è disattivato (qui o nella Recovery).
+
+È un blocco "soft": un sistema avviato da chiavetta con il menu di avvio del PC non passa da Horizon OS e può
+ignorarlo. Il blocco completo è la password del BIOS/UEFI. Non si usano password del disco: perderle vuol dire
+perdere i file. Si disattiva anche con "Disinstalla Horizon OS".
+"""
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE = "/etc/horizon/softlock"                 # "off" = disattivato; assente o altro = attivo
+PLAN = "/.horizon-uninstall/plan"
+EVENT = "/run/horizon/softlock-usb"
+FLAG = "RequiredPartition"
+ENV = {**os.environ, "LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
+
+
+class Fail(Exception):
+    pass
+
+
+def run(*cmd, check=False):
+    p = subprocess.run(cmd, capture_output=True, text=True, env=ENV)
+    if check and p.returncode != 0:
+        raise Fail(f"{cmd[0]}: {(p.stderr or p.stdout).strip()[-200:]}")
+    return p.stdout
+
+
+def enabled():
+    try:
+        with open(STATE) as f:
+            return f.read().strip() != "off"
+    except OSError:
+        return True
+
+
+def live():
+    return os.path.isdir("/cdrom/casper")
+
+
+# ------------------------------------------------------------------ ordine di avvio
+def boot_order(order, mine, installed):
+    """Nuovo ordine, o None se va già bene: i sistemi installati (nell'ordine scelto dall'utente) prima di chiavette, DVD e rete."""
+    if not mine:
+        return None
+    keep = [n for n in order if n in mine or n in installed]
+    if not any(n in mine for n in keep):
+        keep.insert(0, mine[0])
+    new = keep + [n for n in order if n not in keep]
+    return None if new == order else new
+
+
+def fix_boot():
+    if not os.path.isdir("/sys/firmware/efi"):
+        return
+    spec = importlib.util.spec_from_file_location("hz_uninstall", os.path.join(HERE, "..", "uninstall", "engine.py"))
+    un = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(un)
+    text = run("efibootmgr")
+    ids = {x.lower() for x in os.listdir("/dev/disk/by-partuuid")} if os.path.isdir("/dev/disk/by-partuuid") else set()
+    mine, others = un.parse_efi(text, ids)
+    m = re.search(r"^BootOrder:\s*(\S+)", text, re.M)
+    new = boot_order(m.group(1).split(",") if m else [], mine, [o["num"] for o in others])
+    if new:
+        run("efibootmgr", "-q", "-o", ",".join(new), check=True)
+
+
+# ------------------------------------------------------------------ partizioni
+def parts():
+    """(disco, numero) delle partizioni GPT di /, /boot e /home, anche sotto cifratura."""
+    found = []
+    for mnt in ("/", "/boot", "/home"):
+        src = re.sub(r"\[.*\]$", "", run("findmnt", "-nvo", "SOURCE", mnt).strip())
+        if not src.startswith("/dev/"):
+            continue
+        for line in run("lsblk", "-s", "-n", "-r", "-o", "TYPE,PATH,PKNAME,PARTN,PTTYPE", src).splitlines():
+            f = line.split(" ")
+            if len(f) == 5 and f[0] == "part" and f[4] == "gpt" and f[2] and f[3]:
+                item = (f"/dev/{f[2]}", f[3])
+                if item not in found:
+                    found.append(item)
+    return found
+
+
+def attrs(text, on):
+    """Attributi GPT come li scrive sfdisk, con o senza il nostro; gli altri restano."""
+    cur = [x for x in re.split(r"[\s,]+", text.strip()) if x]
+    rest = [x for x in cur if x != FLAG]
+    return ",".join(([FLAG] if on else []) + rest), (FLAG in cur) != on
+
+
+def mark(on):
+    for disk, n in parts():
+        new, change = attrs(run("sfdisk", "--part-attrs", disk, n, check=True), on)
+        if change:
+            run("sfdisk", "-q", "--no-reread", "--no-tell-kernel", "--part-attrs", disk, n, new, check=True)
+
+
+def apply():
+    if live():
+        return
+    on = enabled() and not os.path.exists(PLAN)      # con la disinstallazione pronta il blocco è già tolto
+    problems = []
+    for step in ((lambda: mark(on)),) + ((fix_boot,) if on else ()):
+        try:
+            step()
+        except (Fail, OSError) as e:
+            problems.append(str(e))
+    if problems:
+        raise Fail("; ".join(problems))
+
+
+def switch(on):
+    if live():
+        raise Fail("Horizon OS non è installato su questo PC")
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE + ".new", "w") as f:
+        f.write("on\n" if on else "off\n")
+    os.replace(STATE + ".new", STATE)
+    apply()
+
+
+# ------------------------------------------------------------------ chiavette di installazione
+def installer_stick(fs, label):
+    """Riconosce una chiavetta di installazione da formato e nome, senza montarla. Quelle di Horizon non contano."""
+    if re.match(r"(HORIZON|HZ_)", label, re.I):
+        return False
+    return fs in ("iso9660", "udf") or bool(re.match(r"(ventoy|vtoyefi|ccc?oma_|cpba_|cena_|esd-usb|win(dows)?[ _-]?1[01]|ubuntu|linux ?mint|fedora|debian|arch_)", label, re.I))
+
+
+def usb_event(env):
+    fs, label = env.get("ID_FS_TYPE", ""), env.get("ID_FS_LABEL", "")
+    if live() or not enabled() or not installer_stick(fs, label):
+        return
+    os.makedirs(os.path.dirname(EVENT), exist_ok=True)
+    with open(EVENT, "w") as f:
+        f.write(label + "\n")
+    os.chmod(EVENT, 0o644)
+
+
+def notify():
+    p = subprocess.run(["notify-send", "-a", "Horizon SoftLock", "-i", "horizon-softlock", "-A", "open=Apri SoftLock", "Horizon SoftLock è attivo",
+                        "Hai collegato una chiavetta di installazione. Per mettere un altro sistema disattiva prima SoftLock, "
+                        "oppure usa «Disinstalla Horizon OS»."], capture_output=True, text=True)
+    if p.stdout.strip() == "open":
+        subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "horizon-softlock-gui"])
+
+
+def main(argv):
+    cmd = argv[0] if argv else "status"
+    try:
+        if cmd == "status":
+            st = {"enabled": enabled(), "live": live(), "uefi": os.path.isdir("/sys/firmware/efi"), "gpt": bool(parts())}
+            print(json.dumps(st) if "--json" in argv else ("SoftLock attivo" if st["enabled"] else "SoftLock disattivato"))
+        elif cmd == "notify":
+            notify()
+        elif cmd not in ("on", "off", "apply", "usb"):
+            print(__doc__)
+            return 2
+        elif os.geteuid() != 0:
+            raise Fail("servono i privilegi di amministratore")
+        elif cmd == "apply":
+            apply()
+        elif cmd == "usb":
+            usb_event(os.environ)
+        else:
+            switch(cmd == "on")
+        return 0
+    except Fail as e:
+        print("ERROR", e)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
