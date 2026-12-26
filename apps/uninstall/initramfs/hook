@@ -1,0 +1,11 @@
+#!/bin/sh
+# initramfs: strumenti per "Disinstalla Horizon OS" (scripts/local-bottom/horizon-uninstall)
+PREREQ=""
+case $1 in prereqs) echo "$PREREQ"; exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+# find di GNU: -xdev e -delete (quello di busybox nell'initramfs non li ha). Pesa pochi KB.
+copy_exec /usr/bin/find /usr/bin/hz-find
+[ -x /usr/bin/efibootmgr ] && copy_exec /usr/bin/efibootmgr /usr/bin/efibootmgr
+[ -x /usr/bin/btrfs ] && copy_exec /usr/bin/btrfs /usr/bin/btrfs
+manual_add_modules efivarfs vfat nls_cp437 nls_iso8859-1 nls_utf8
+exit 0

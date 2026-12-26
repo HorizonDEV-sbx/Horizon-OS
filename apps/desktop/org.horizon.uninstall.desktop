@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Disinstalla Horizon OS
+GenericName=Rimozione del sistema
+Comment=Toglie Horizon OS conservando i tuoi file, con o senza Horizon Recovery
+Exec=horizon-uninstall-gui
+Icon=horizon-uninstall
+Categories=System;Settings;
+Keywords=disinstalla;rimuovi;uninstall;recovery;ripristino;windows;ubuntu;reinstalla;

@@ -12,13 +12,13 @@ AP=$SRC/apps
 H=$CHROOT/usr/lib/horizon
 rm -rf "$H/apps" "$H/qml" "$H/python"
 mkdir -p "$H/apps" "$H/qml" "$H/python"
-for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace account; do
+for app in specsheet neo-diagnostics appstore updater kinect vrstation vault workspace account uninstall; do
   mkdir -p "$H/apps/$app"
-  rsync -a --exclude system --exclude fast --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
+  rsync -a --exclude system --exclude fast --exclude initramfs --exclude '__pycache__' --exclude '.godot' "$AP/$app/" "$H/apps/$app/"
 done
 rsync -a "$AP/common/qml/" "$H/qml/"
 install -m644 "$AP/common/python/horizon_common.py" "$AP/common/python/hzaccount.py" "$H/python/"
-chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py" \
+chmod 755 "$H"/apps/*/main.py "$H/apps/vrstation/vr.py" "$H/apps/vault/vault.py" "$H/apps/neo-diagnostics/engine.py" "$H/apps/appstore/helper.py" "$H/apps/appstore/containers.py" "$H/apps/updater/engine.py" "$H/apps/uninstall/engine.py" \
   "$H/apps/workspace/agent.py" "$H/apps/account/agent.py"
 chmod -R u=rwX,go=rX "$H/apps" "$H/qml" "$H/python"
 
@@ -54,6 +54,8 @@ wrapper horizon-vr-station           /usr/lib/horizon/apps/vrstation/main.py
 wrapper horizon-vault                /usr/lib/horizon/apps/vault/main.py
 wrapper horizon-workspace            /usr/lib/horizon/apps/workspace/main.py
 wrapper horizon-account              /usr/lib/horizon/apps/account/main.py
+wrapper horizon-uninstall-gui        /usr/lib/horizon/apps/uninstall/main.py
+ln -sf /usr/lib/horizon/apps/uninstall/engine.py "$B/horizon-uninstall"
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
 ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 
@@ -76,9 +78,13 @@ in_chroot gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || tr
 install -m644 "$AP"/neo-diagnostics/system/*.service "$AP"/neo-diagnostics/system/*.timer \
                "$AP"/appstore/system/*.service "$AP"/appstore/system/*.timer "$CHROOT/etc/systemd/system/"
 mkdir -p "$CHROOT/usr/share/polkit-1/actions"
-install -m644 "$AP"/neo-diagnostics/system/*.policy "$AP"/appstore/system/*.policy "$AP"/updater/system/*.policy \
+install -m644 "$AP"/neo-diagnostics/system/*.policy "$AP"/appstore/system/*.policy "$AP"/updater/system/*.policy "$AP"/uninstall/system/*.policy \
   "$CHROOT/usr/share/polkit-1/actions/"
 in_chroot systemctl enable horizon-neo-diagnostics.timer horizon-flatpak-appstream.timer
+
+# Disinstalla Horizon OS (1.0.0): la rimozione avviene all'avvio, dall'initramfs
+install -Dm755 "$AP/uninstall/initramfs/hook" "$CHROOT/usr/share/initramfs-tools/hooks/horizon-uninstall"
+install -Dm755 "$AP/uninstall/initramfs/horizon-uninstall" "$CHROOT/usr/share/initramfs-tools/scripts/local-bottom/horizon-uninstall"
 
 # Aggiornamenti: chiave pubblica, unità utente (notifica), cartella ~/Aggiornamenti
 mkdir -p "$CHROOT/usr/share/horizon/keys" "$CHROOT/usr/lib/systemd/user" "$CHROOT/usr/share/user-tmpfiles.d" \

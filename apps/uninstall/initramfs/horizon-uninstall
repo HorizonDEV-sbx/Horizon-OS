@@ -1,0 +1,127 @@
+#!/bin/sh
+# Horizon OS: rimuove il sistema all'avvio, prima che parta (initramfs, dopo il montaggio della radice).
+#
+# Lavora solo se esiste /.horizon-uninstall/plan, che crea "Disinstalla Horizon OS" (apps/uninstall/engine.py)
+# dopo la conferma dell'utente. Cancella SOLO le cartelle di sistema elencate in SYSTEM: /home, /srv, le
+# cartelle create dall'utente nella radice e gli altri dischi non si toccano. Se manca la corrente a metà,
+# al riavvio riprende da dove era: il piano sparisce per ultimo.
+# Ogni percorso usa ${R:?}: con la variabile vuota la shell si ferma invece di cancellare altrove.
+PREREQ=""
+case $1 in prereqs) echo "$PREREQ"; exit 0;; esac
+
+R=${rootmnt}
+[ -n "$R" ] && [ "$R" != / ] || exit 0
+W=${R:?}/.horizon-uninstall
+[ -f "$W/plan" ] || exit 0
+
+RECOVERY=no; MACHINE=""; BOOT_UUID=""; ESP_UUID=""; EFI_DROP=""; REMOVE_GRUB=no; ROOT_UUID=""
+. "$W/plan"
+
+LOG=/run/horizon-uninstall.log
+say() {
+  echo "$*" >> $LOG
+  echo "horizon-uninstall: $*" > /dev/kmsg 2>/dev/null
+  if [ -x /bin/plymouth ] && plymouth --ping 2>/dev/null; then plymouth display-message --text="$*"; else echo "$*" > /dev/console 2>/dev/null; fi
+}
+
+# La radice deve essere davvero un altro file system montato, non quello dell'initramfs
+grep -q " ${R:?} " /proc/mounts || { say "Disinstallazione annullata: disco non montato."; exit 0; }
+
+# Il piano deve essere di QUESTO sistema (non di un disco copiato altrove). Dopo l'inizio etc non c'è più:
+# a quel punto fa fede il file "started".
+if [ ! -f "$W/started" ]; then
+  if [ -z "$MACHINE" ] || [ "$(cat "${R:?}/etc/machine-id" 2>/dev/null)" != "$MACHINE" ]; then
+    say "Disinstallazione annullata: il piano non è di questo PC."; exit 0
+  fi
+  if [ "$RECOVERY" = yes ] && [ ! -s "${R:?}/horizon-recovery/filesystem.squashfs" ]; then
+    say "Disinstallazione annullata: Horizon Recovery non è completa."; exit 0
+  fi
+  if [ ! -s "$W/etc/passwd" ] || [ ! -s "$W/grub.cfg" ]; then
+    say "Disinstallazione annullata: il piano è incompleto."; exit 0
+  fi
+fi
+mount -o remount,rw "${R:?}" || { say "Disinstallazione annullata: il disco non è scrivibile."; exit 0; }
+: > "$W/started"; sync
+
+wipe() {  # wipe NOME: cancella ${R}/NOME restando nello stesso file system
+  t="${R:?}/${1:?}"
+  [ -e "$t" ] || [ -L "$t" ] || return 0
+  hz-find "$t" -xdev -depth -delete 2>>$LOG
+  if [ -d "$t" ] && [ ! -L "$t" ] && [ -x /usr/bin/btrfs ]; then      # sottovolumi btrfs annidati
+    hz-find "$t" -xdev -depth -inum 256 -type d 2>/dev/null | while read -r s; do btrfs subvolume delete "$s" >>$LOG 2>&1; done
+    hz-find "$t" -xdev -depth -delete 2>/dev/null
+  fi
+  return 0
+}
+
+SYSTEM="usr opt var root tmp run bin sbin lib lib32 lib64 libx32 bin.usr-is-merged sbin.usr-is-merged lib.usr-is-merged proc sys dev cdrom snap swapfile swap.img initrd.img initrd.img.old vmlinuz vmlinuz.old"
+n=0; tot=$(echo $SYSTEM | wc -w)
+for e in $SYSTEM; do
+  n=$((n + 1))
+  say "Disinstallazione di Horizon OS… $((n * 90 / tot))%   I tuoi file restano al loro posto."
+  wipe "$e"
+done
+# punti di montaggio: solo se vuoti (dentro potrebbero esserci file dell'utente)
+for e in mnt media; do [ -d "${R:?}/$e" ] && hz-find "${R:?}/$e" -xdev -depth -type d -empty -delete 2>/dev/null; done
+
+# /etc: restano solo utenti, password, nome del PC e reti (servono a "Installa e conserva tutto")
+if [ -d "$W/etc" ]; then
+  wipe etc
+  mv "$W/etc" "${R:?}/etc"
+fi
+sync
+
+# --- avvio
+say "Disinstallazione di Horizon OS… 95%"
+if [ -n "$BOOT_UUID" ]; then
+  mount "/dev/disk/by-uuid/$BOOT_UUID" "${R:?}/boot" 2>>$LOG || say "attenzione: /boot non montato"
+fi
+for f in "${R:?}"/boot/* "${R:?}"/boot/.[!.]*; do
+  b=${f##*/}
+  case $b in grub|efi|lost+found|'*'|'.[!.]*') ;; *) wipe "boot/${b:?}";; esac
+done
+mkdir -p "${R:?}/boot/grub"
+cp "$W/grub.cfg" "${R:?}/boot/grub/grub.cfg.new" && mv "${R:?}/boot/grub/grub.cfg.new" "${R:?}/boot/grub/grub.cfg"
+wipe boot/grub/grubenv
+wipe boot/grub/custom.cfg
+
+if [ -n "$EFI_DROP" ] && [ -d /sys/firmware/efi ]; then           # c'è un altro sistema: Horizon OS esce dal menu del PC
+  modprobe efivarfs 2>/dev/null
+  mountpoint -q /sys/firmware/efi/efivars 2>/dev/null || mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null
+  for b in $EFI_DROP; do efibootmgr -q -b "$b" -B >>$LOG 2>&1; done
+  if [ -n "$ESP_UUID" ]; then
+    mkdir -p /run/hz-esp
+    if mount -t vfat "/dev/disk/by-uuid/$ESP_UUID" /run/hz-esp 2>>$LOG; then
+      if cmp -s /run/hz-esp/EFI/BOOT/BOOTX64.EFI /run/hz-esp/EFI/ubuntu/shimx64.efi; then  # percorso di riserva: solo se è il nostro
+        rm -f /run/hz-esp/EFI/BOOT/BOOTX64.EFI /run/hz-esp/EFI/BOOT/fbx64.efi /run/hz-esp/EFI/BOOT/mmx64.efi
+        rmdir /run/hz-esp/EFI/BOOT 2>/dev/null
+      fi
+      rm -rf /run/hz-esp/EFI/ubuntu
+      umount /run/hz-esp
+    fi
+  fi
+fi
+[ "$REMOVE_GRUB" = yes ] && wipe boot/grub
+[ -n "$BOOT_UUID" ] && umount "${R:?}/boot" 2>/dev/null
+
+# btrfs: sottovolumi di servizio creati dall'installer
+if grep -q " ${R:?} btrfs " /proc/mounts; then
+  mkdir -p /run/hz-top
+  if mount -t btrfs -o subvolid=5 "$(grep " ${R:?} btrfs " /proc/mounts | cut -d' ' -f1)" /run/hz-top 2>>$LOG; then
+    for s in @cache @log @swap; do [ -d "/run/hz-top/$s" ] && btrfs subvolume delete "/run/hz-top/$s" >>$LOG 2>&1; done
+    umount /run/hz-top
+  fi
+fi
+
+cp $LOG "${R:?}/etc/horizon-uninstall.log" 2>/dev/null
+sync
+# il piano va via per ultimo
+rm -f "$W/plan"
+wipe .horizon-uninstall
+sync
+mount -o remount,ro "${R:?}" 2>/dev/null
+say "Horizon OS è stato disinstallato. Il PC si riavvia."
+sleep 4
+reboot -f
+echo b > /proc/sysrq-trigger
+sleep 30
