@@ -17,7 +17,7 @@ rm -rf "$A"; mkdir -p "$A/common" "$RC/usr/share/horizon/keys"
 install -m755 "$SRC/recovery/app/main.py" "$SRC/recovery/app/engine.py" "$SRC/recovery/system/setup" "$A/"
 rsync -a "$SRC/recovery/app/qml" "$A/"
 rsync -a "$SRC/apps/common/qml/" "$A/common/"
-install -m644 "$SRC/branding/assets/logo.svg" "$A/logo.svg"
+rsvg-convert -w 256 -h 256 "$SRC/branding/assets/logo.svg" -o "$A/logo.png"; rm -f "$A/logo.svg"   # niente SVG: nella Recovery manca il plugin di Qt
 install -m644 "$SRC/config/keys/horizon-update.pub" "$RC/usr/share/horizon/keys/"
 install -m644 "$SRC"/recovery/system/*.service "$RC/etc/systemd/system/"
 install -Dm755 "$SRC/recovery/initramfs/hook" "$RC/etc/initramfs-tools/hooks/horizonrec"
@@ -109,6 +109,7 @@ echo "Horizon Recovery $RECOVERY_VERSION - $ARCH ($(date -u +%Y%m%d))" > "$RI/.d
 cp /usr/lib/shim/shimx64.efi.signed "$RI/EFI/boot/bootx64.efi"
 cp /usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed "$RI/EFI/boot/grubx64.efi"
 cp /usr/lib/shim/mmx64.efi "$RI/EFI/boot/mmx64.efi"
+mkdir -p "$RI/boot/grub/themes"
 rsync -a "$CHROOT/usr/share/grub/themes/horizon/" "$RI/boot/grub/themes/horizon/"
 cp "$SRC/recovery/grub.cfg" "$RI/boot/grub/grub.cfg"
 grub-mkimage -O i386-pc-eltorito -p /boot/grub -o "$RI/boot/grub/i386-pc/eltorito.img" \

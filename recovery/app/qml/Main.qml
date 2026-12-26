@@ -140,7 +140,7 @@ Window {
         // --- testata ---
         RowLayout {
             spacing: 18; Layout.fillWidth: true
-            Image { source: Qt.resolvedUrl("../logo.svg"); sourceSize: Qt.size(120, 120); Layout.preferredWidth: 60; Layout.preferredHeight: 60 }
+            Image { source: Qt.resolvedUrl("../logo.png"); sourceSize: Qt.size(120, 120); Layout.preferredWidth: 60; Layout.preferredHeight: 60 }
             ColumnLayout {
                 spacing: 0
                 Text { text: "Horizon Recovery"; color: "#fff"; font.pixelSize: 28; font.bold: true }
@@ -180,7 +180,7 @@ Window {
                         anchors.fill: parent; anchors.margins: 18; spacing: 16
                         Rectangle {
                             Layout.preferredWidth: 56; Layout.preferredHeight: 56; radius: 16; color: card.modelData.tint
-                            Image { anchors.fill: parent; visible: card.index === 0; source: Qt.resolvedUrl("../logo.svg"); sourceSize: Qt.size(112, 112) }
+                            Image { anchors.fill: parent; visible: card.index === 0; source: Qt.resolvedUrl("../logo.png"); sourceSize: Qt.size(112, 112) }
                             Text { anchors.centerIn: parent; visible: card.index !== 0; text: card.modelData.letter; color: "#fff"; font.pixelSize: 24; font.bold: true }
                         }
                         ColumnLayout {
@@ -243,7 +243,7 @@ Window {
                         anchors.fill: parent; anchors.margins: 14
                         Text { text: modelData.name; color: "#fff"; font.pixelSize: 16; Layout.fillWidth: true; elide: Text.ElideMiddle }
                         Text { text: (modelData.usb ? "USB · " : "Disco · ") + win.gb(modelData.size); color: "#b9ccd6"; font.pixelSize: 14 }
-                        HButton { text: "Usa"; onClicked: { if (win.os === "custom") win.osName = modelData.name.replace(/\.iso$/i, ""); win.isoSize = modelData.size; win.source = { type: "file", dev: modelData.dev, rel: modelData.rel }; win.setup() } }
+                        HButton { text: "Usa"; onClicked: { if (win.os === "custom") { win.osName = modelData.name.replace(/\.iso$/i, ""); if (/^horizon-os-/i.test(modelData.name)) { win.os = "horizon"; win.osName = "Horizon OS" } } win.isoSize = modelData.size; win.source = { type: "file", dev: modelData.dev, rel: modelData.rel }; win.setup() } }
                     }
                 }
                 Text { anchors.centerIn: parent; visible: !win.waiting && win.isoFiles.length === 0; text: "Nessun file ISO trovato."; color: "#b9ccd6"; font.pixelSize: 16 }
