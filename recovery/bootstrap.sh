@@ -12,4 +12,4 @@ trap chroot_umount EXIT; chroot_mount
 in_chroot apt-get update -q >/dev/null
 mapfile -t P < <(read_list /src/recovery/packages.list)
 in_chroot apt-get install -y -q --no-install-recommends "${P[@]}"
-du -sh $C $C/usr/lib/firmware $C/usr/lib/modules; in_chroot apt-get clean; touch /work/recovery/.base; echo RECOVERY-BASE-OK
+du -shx --exclude=proc --exclude=sys $C $C/usr/lib/firmware $C/usr/lib/modules || true; in_chroot apt-get clean; touch /work/recovery/.base; echo RECOVERY-BASE-OK
