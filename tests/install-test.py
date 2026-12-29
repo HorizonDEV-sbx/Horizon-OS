@@ -392,13 +392,14 @@ def phase_wininstall(r, e):
     r.login("horizon")
     r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
     r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
-    time.sleep(45)
+    time.sleep(int(os.environ.get("HZ_SLOW", 45)))      # con un'altra VM accesa l'installer ci mette di più ad aprirsi
     print("[test] sistemi trovati:", r.sh("sudo cat /run/horizon-installer/systems.json | cut -c1-600"), flush=True)
     r.click(START, 12); r.shot("disco")
     r.click(FOUND, 3)
     r.sh("until sudo grep -q 'riapro l.installer con /etc/calamares/windows' /var/log/horizon-installer.log; do sleep 2; done", 120)
     r.sh("sleep 3; until pgrep -x calamares >/dev/null; do sleep 2; done", 120)
-    time.sleep(40); r.shot("posizione")
+    time.sleep(int(os.environ.get("HZ_SLOW", 40))); r.shot("accanto")
+    r.click(NEXT, 15); r.shot("posizione")
     r.click(NEXT, 10); r.shot("tastiera")
     r.click(NEXT, 20); r.shot("partizioni")
 

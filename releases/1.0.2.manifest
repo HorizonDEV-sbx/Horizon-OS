@@ -44,7 +44,7 @@ cpp 4:15.2.0-5ubuntu1
 cpp-15 15.2.0-16ubuntu1
 cpp-15-x86-64-linux-gnu 15.2.0-16ubuntu1
 cpp-x86-64-linux-gnu 4:15.2.0-5ubuntu1
-cryptsetup 2:2.8.4-1ubuntu4
+cryptsetup 2:2.8.4-1ubuntu4.1
 cryptsetup-bin 2:2.8.4-1ubuntu4
 curl 8.18.0-1ubuntu2.9
 dash 0.5.12-12ubuntu3
@@ -266,7 +266,7 @@ libcom-err2 1.47.2-3ubuntu4
 libcomposefs1 1.0.8-3
 libcrack2 2.9.6-5.2build3
 libcrypt1 1:4.5.1-1
-libcryptsetup12 2:2.8.4-1ubuntu4
+libcryptsetup12 2:2.8.4-1ubuntu4.1
 libcups2t64 2.4.16-1ubuntu1.6
 libcurl3t64-gnutls 8.18.0-1ubuntu2.9
 libcurl4t64 8.18.0-1ubuntu2.9
