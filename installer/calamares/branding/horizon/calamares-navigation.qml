@@ -6,6 +6,7 @@ import io.calamares.core 1.0
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "start-page.js" as Start
 
 Rectangle {
     id: nav
@@ -13,7 +14,8 @@ Rectangle {
     color: c("#0c171e", "#0c131e")
     Behavior on color { ColorAnimation { duration: 350 } }
 
-    readonly property bool onWelcome: ViewManager.currentStepIndex === 0
+    // In "conserva tutto" e accanto a Windows la prima pagina non è il benvenuto: lì i pulsanti servono
+    readonly property bool onWelcome: Start.welcome && ViewManager.currentStepIndex === 0
     // Horizon Workstation: dalla pagina dopo "Tipo di installazione" i pulsanti diventano blu.
     // Dipende da currentStepIndex così si rivaluta a ogni cambio di pagina.
     readonly property bool workstation: {

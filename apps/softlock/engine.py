@@ -211,10 +211,16 @@ def usb_event(env):
 
 
 def notify():
-    p = subprocess.run(["notify-send", "-a", "Horizon SoftLock", "-i", "horizon-softlock", "-A", "open=Apri SoftLock", "Horizon SoftLock è attivo",
-                        "Hai collegato una chiavetta di installazione. Per mettere un altro sistema disattiva prima SoftLock, "
-                        "oppure vai in Impostazioni → Disinstalla Horizon OS."], capture_output=True, text=True)
-    if p.stdout.strip() == "open":
+    # Con -A notify-send aspetta il clic, anche per sempre: finché aspetta, il servizio è occupato e una seconda
+    # chiavetta non darebbe nessun avviso. Quindi l'avviso resta 30 secondi e poi si chiude.
+    try:
+        out = subprocess.run(["notify-send", "-a", "Horizon SoftLock", "-i", "horizon-softlock", "-t", "30000",
+                              "-A", "open=Apri SoftLock", "Horizon SoftLock è attivo",
+                              "Hai collegato una chiavetta di installazione. Per mettere un altro sistema disattiva prima SoftLock, "
+                              "oppure vai in Impostazioni → Disinstalla Horizon OS."], capture_output=True, text=True, timeout=35).stdout
+    except subprocess.TimeoutExpired:
+        return
+    if out.strip() == "open":
         subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "horizon-softlock-gui"])
 
 

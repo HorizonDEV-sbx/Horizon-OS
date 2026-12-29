@@ -37,6 +37,22 @@ class Installer(unittest.TestCase):
         self.assertIn("/root/.config/kxkbrc", run)
         self.assertNotIn("KX=/etc/xdg", run)      # lì KConfig non segnala il cambiamento
 
+    def test_pulsanti_senza_pagina_di_benvenuto(self):
+        # "conserva" e "accanto a Windows" non hanno il benvenuto: Avanti/Indietro servono dalla prima pagina
+        nav = read("installer/calamares/branding/horizon/calamares-navigation.qml")
+        self.assertIn('import "start-page.js" as Start', nav)
+        self.assertIn("Start.welcome && ViewManager.currentStepIndex === 0", nav)
+        run = read("installer/bin/run-installer")
+        self.assertLess(run.index("start-page.js"), run.index("calamares -d -c"))
+        for d in ("keep", "windows"):
+            self.assertNotIn("welcomeq", read(f"installer/{d}/settings.conf"))
+
+    def test_fdisk_resta_dopo_la_pulizia(self):
+        # finalize fa "autoremove": quello che serve a SoftLock va chiesto per nome, e l'aggiornamento lo rimette
+        for f in ("base", "update-install"):
+            self.assertRegex(read(f"config/packages/{f}.list"), r"(?m)^fdisk$")
+        self.assertIn("update-install.list", read("build/stages/97-update-iso.sh"))
+
     def test_motivo_dell_errore(self):
         path = os.path.join(ROOT, "installer/bin/show-error")
         ld = importlib.machinery.SourceFileLoader("show_error", path)

@@ -45,6 +45,9 @@ grub2-common
 efibootmgr
 mokutil
 
+# sfdisk, usato da Horizon SoftLock. Va chiesto per nome: altrimenti a fine installazione va via con casper e l'installer
+fdisk
+
 # Ora di sistema dalla rete: senza, un PC con l'orologio indietro (batteria della scheda madre scarica)
 # fa fallire apt-get update nell'installer ("Release file ... is not valid yet")
 systemd-timesyncd

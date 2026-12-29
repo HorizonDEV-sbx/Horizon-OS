@@ -35,6 +35,9 @@ printf '[Layout]\nLayoutList=us\nModel=pc105\nUse=true\nVariantList=\n' | sudo t
 conf=/etc/calamares
 while :; do
   sudo rm -f "$NEXT"
+  # solo la configurazione normale comincia col benvenuto (che ha il suo pulsante): nelle altre servono Avanti e Indietro
+  [[ $conf == /etc/calamares ]] && welcome=true || welcome=false
+  printf '// Scritto da run-installer\n.pragma library\nvar welcome = %s\n' "$welcome" | sudo tee "$BR/start-page.js" >/dev/null
   # la pagina "Disco" scrive NEXT: allora si chiude Calamares e si riapre con l'altra configurazione
   ( while sleep 0.5; do
       if [[ -s $NEXT ]]; then sleep 0.3; sudo pkill -x calamares; break; fi

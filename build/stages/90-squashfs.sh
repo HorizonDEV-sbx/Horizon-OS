@@ -6,6 +6,8 @@ old=$(in_chroot dpkg-query -W -f='${Package} ${db:Status-Status}\n' 'linux-*' | 
   | grep -E -- '-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+(-generic)?$' | grep -vF -- "-${newest%-generic}" || true)
 [[ -z $old ]] || { log "tolgo i kernel vecchi: $(echo $old)"; in_chroot apt-get -y purge $old; }
 rm -f "$CHROOT"/boot/*.dpkg-bak "$CHROOT"/boot/*.new
+# I pacchetti chiesti per nome restano "manuali": non se ne vanno con la pulizia di fine installazione
+in_chroot apt-mark manual $(read_list "$SRC/config/packages/base.list" "$SRC/config/packages/desktop.list") >/dev/null
 in_chroot apt-get -y autoremove --purge
 # I .deb scaricati servono alla ISO di aggiornamento (stage 97): li conserviamo fuori dal chroot
 mkdir -p "$WORK/debcache"

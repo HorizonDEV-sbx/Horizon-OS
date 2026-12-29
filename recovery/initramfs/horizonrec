@@ -22,6 +22,8 @@ mountroot() {
   if [ -n "$uuid" ]; then d=/dev/disk/by-uuid/$uuid; else d=/dev/disk/by-label/${label:-HZ_RECOVERY}; fi
   i=0
   while [ ! -e "$d" ]; do
+    # DVD e CD virtuali: a volte udev non crea il collegamento by-label
+    if [ -z "$uuid" ]; then x=$(blkid -L "${label:-HZ_RECOVERY}" 2>/dev/null); [ -n "$x" ] && [ -e "$x" ] && d=$x && break; fi
     i=$((i + 1)); [ $i -gt 90 ] && hz_fail "Non trovo il disco con Horizon Recovery."
     sleep 1
   done

@@ -41,7 +41,7 @@ def conf(key):
             return line.split("=", 1)[1].split("#")[0].strip().strip('"')
 
 
-VERSION = conf("HORIZON_VERSION")
+VERSION = os.environ.get("HZ_VERSION") or conf("HORIZON_VERSION")   # HZ_VERSION=0.3.3: passaggio intermedio
 
 
 def serve():
@@ -67,7 +67,7 @@ def boot(r, e, fresh):
 def bootstrap(r, e):
     iso = f"horizon-update-{VERSION}-amd64.iso"
     srv = serve()
-    boot(r, e, True)
+    boot(r, e, not os.environ.get("HZ_CONTINUE"))       # HZ_CONTINUE=1: riparte dal disco già aggiornato
     res = {"before": r.sh("grep VERSION_ID /etc/os-release")}
     r.sh("mkdir -p ~/Aggiornamenti && cd ~/Aggiornamenti && "
          f"python3 -c \"import urllib.request as u;u.urlretrieve('http://10.0.2.2:{PORT}/{iso}','{iso}')\"; ls -la", 900)
@@ -105,7 +105,8 @@ def bootstrap(r, e):
     srv.shutdown()
     print(json.dumps(res, indent=1, ensure_ascii=False), flush=True)
     json.dump(res, open(os.path.join(r.out, "bootstrap.json"), "w"), indent=1, ensure_ascii=False)
-    r.sh("sudo systemctl reboot; true", 30)
+    # l'aggiornamento può durare più dei 15 minuti in cui sudo ricorda la password
+    r.sh(f"printf '%s\\n' '{e['TEST_PASSWORD']}' | sudo -S -v 2>/dev/null; sudo systemctl reboot; true", 60)
     it.wait_stopped(NAME, 600)          # -no-reboot: la VM si ferma al riavvio
     return "DONE" in out and VERSION in res["after"]
 
@@ -143,6 +144,7 @@ def main():
     a = ap.parse_args()
     global BASE_MODE
     BASE_MODE = a.base
+    it.MEM = int(os.environ.get("HZ_MEM", it.MEM))
     e = it.env()
     r = it.Run(NAME, os.path.join(vm.RUNS, "update"))
     ok = bootstrap(r, e) if a.phase == "bootstrap" else verify(r, e)

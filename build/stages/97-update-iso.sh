@@ -36,6 +36,14 @@ for p, v in sorted(new.items()):
     if p not in live and base.get(p) != v:
         print(p, v, "new" if p not in base else "changed")
 PY
+# Pacchetti da installare se mancano: il .deb serve sempre, anche quando la versione non è cambiata
+FORCE=$(read_list "$SRC/config/packages/update-install.list" | tr '\n' ' ')
+for p in $FORCE; do
+  grep -q "^$p " "$WORK/update-pkgs.txt" && continue
+  v=$(awk -v p="$p" '$1==p{print $2}' "$WORK/filesystem.manifest")
+  [[ -n $v ]] || die "update-install.list: $p non è nel sistema"
+  echo "$p $v changed" >> "$WORK/update-pkgs.txt"
+done
 log "pacchetti da includere: $(wc -l < "$WORK/update-pkgs.txt") ($(grep -c ' new$' "$WORK/update-pkgs.txt" || true) nuovi)"
 
 chroot_mount
@@ -82,7 +90,7 @@ dpkg-deb --fsys-tarfile "$WORK/core/horizon-os-core_${HORIZON_VERSION}_all.deb" 
 cp "$WORK/core/horizon-os-core_${HORIZON_VERSION}_all.deb" "$U/repo/"
 
 # Pacchetti nuovi installati esplicitamente (apt-mark manual): l'aggiornamento li installa
-NEW_MANUAL=$(comm -12 <(awk '$3=="new"{print $1}' "$WORK/update-pkgs.txt" | sort) <(sort "$WORK/manual.txt") | tr '\n' ' ')
+NEW_MANUAL=$(comm -12 <(awk '$3=="new"{print $1}' "$WORK/update-pkgs.txt" | sort) <(sort "$WORK/manual.txt") | tr '\n' ' ')$FORCE
 REMOVE=$(read_list "$SRC/config/packages/update-remove.list" 2>/dev/null | tr '\n' ' ' || true)
 
 (cd "$U/repo" && apt-ftparchive packages . > Packages && gzip -9k Packages \

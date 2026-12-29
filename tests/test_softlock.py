@@ -83,6 +83,11 @@ class SoftLock(unittest.TestCase):
                     else:
                         self.assertRaisesRegex(R.Fail, "SoftLock", R.make_plan, {**req, "os": name})
 
+    def test_avviso_non_resta_appeso(self):
+        with mock.patch.object(S.subprocess, "run", side_effect=S.subprocess.TimeoutExpired("notify-send", 35)) as run:
+            S.notify()                                   # nessun errore, e il servizio finisce
+        self.assertLessEqual(run.call_args.kwargs["timeout"], 60)
+
     def test_partizione_windows_non_conta(self):
         geo = disk(parts=[("ntfs", R.MIB, 600 * R.MIB, "DE94BBA4-06D1-4D40-A16A-BFD50179D6AC", "Recovery")])
         geo["parts"][0]["flags"] = 1

@@ -8,7 +8,7 @@ poi avvio del sistema installato e verifiche.
 Le coordinate dei clic si riferiscono allo schermo 1920x1080 (vedi tests/vm.py).
 Credenziali di test: tests/fixtures/autotest.env. Screenshot e risultati: tests/runs/install-<modalità>/
 """
-import argparse, json, os, re, subprocess, sys, time
+import argparse, base64, json, os, re, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
@@ -19,6 +19,7 @@ START = (960, 603)
 FIELDS = {"fullname": (105, 119), "user": (105, 190), "pw1": (105, 332), "pw2": (310, 332)}
 MODECARD = {"essential": (351, 440), "typical": (757, 440), "max": (1163, 440), "workstation": (1569, 440)}  # 4 card da 380 px
 GPU_MESA = (960, 420)
+FOUND = (1163, 411)      # pagina Disco, primo sistema trovato
 
 EXPECT = {  # pacchetti attesi per modalità
     "essential": ["opera-gx-stable"],
@@ -77,7 +78,7 @@ class Run:
         vm.send_keys(q, ["end"])
         for _ in range(30):
             vm.send_keys(q, ["backspace"])
-        vm.type_text(q, text)
+        vm.type_text(q, text, "it")            # dalla 1.0.1 l'installer usa la tastiera scelta (italiana)
 
     def sh(self, cmd, timeout=600):
         st = self.st()
@@ -148,7 +149,7 @@ def wait_install(r):
     r.sh("sudo cp /var/log/horizon-installer.log /root/.cache/calamares/session.log /tmp/ 2>/dev/null; true")
     log = r.sh("sudo tail -40 /var/log/horizon-installer.log", 120)
     open(os.path.join(r.out, "installer-tail.log"), "w").write(log)
-    r.click((960, 680), 15)  # "Riavvia ora" -> riavvio -> QEMU (-no-reboot) termina
+    r.click((960, 657), 25)  # "Riavvia ora" -> riavvio -> QEMU (-no-reboot) termina
     try:
         r.shot("dopo-riavvia")
         diag = r.sh("pgrep -a calamares | cut -c1-60; sudo tail -15 /root/.cache/calamares/session.log | cut -c1-200", 120)
@@ -156,7 +157,13 @@ def wait_install(r):
         print("[test] dopo 'Riavvia ora':\n" + diag, flush=True)
     except Exception as ex:  # la VM potrebbe essere già in riavvio
         print(f"[test] VM non raggiungibile dopo il clic ({ex.__class__.__name__}): probabilmente in riavvio", flush=True)
-    r.rebooted = wait_stopped(r.name, 600)
+    for _ in range(4):                       # "Please remove the installation medium, then press ENTER"
+        try:
+            vm.serial_send(r.st(), "\r"); r.key("ret")
+        except Exception:
+            break
+        time.sleep(5)
+    r.rebooted = wait_stopped(r.name, 90)
     print(f"[test] riavvio dopo 'Riavvia ora': {'sì' if r.rebooted else 'NO (VM fermata a mano)'}", flush=True)
     if not r.rebooted:
         vm.cmd_stop(argparse.Namespace(name=r.name))
@@ -259,7 +266,7 @@ def phase_verify(mode, fw, r, e):
 # 2) seed:    sul sistema installato si mettono file, impostazioni, una rete Wi-Fi e un nome del PC
 # 3) keep:    con la ISO nuova (HZ_ISO2) si sceglie "Installa e conserva tutto" nella pagina Disco
 # 4) verify:  stesso utente e password, file e impostazioni ancora lì, sistema nuovo
-KEEP_FILES = {"Documenti/prova-conserva.txt": "ciao da prima dell'installazione",
+KEEP_FILES = {"Documenti/prova-conserva.txt": "ciao, file di prima",
               ".config/horizon-prova.conf": "tema=viola",
               "Giochi/salvataggio.dat": "livello=42"}
 
@@ -286,20 +293,20 @@ def phase_seed(fw, r, e):
 
 
 def phase_keep(fw, r, e):
-    iso = os.environ["HZ_ISO2"]
-    start(r.name, iso=os.path.join(ROOT, "out", iso), diag=True, mode=fw)   # stesso disco, niente new_disk
-    r.login("horizon")
-    r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
-    r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
-    time.sleep(45)
-    found = r.sh("sudo cat /run/horizon-installer/systems.json | python3 -c \"import json,sys;"
-                 "print([(s['kind'],s['name'],s['ok'],s.get('users')) for s in json.load(sys.stdin)])\"")
-    print("[test] sistemi trovati:", found, flush=True)
-    r.shot("benvenuto")
-    r.click(START, 12); r.shot("disco")
-    r.click((960, 110), 2)            # fuoco alla pagina (titolo), poi tasto 2 = primo sistema trovato
-    r.key("2"); time.sleep(3); r.shot("disco-passaggio")
-    r.sh("until sudo grep -q 'riapro l.installer con /etc/calamares/keep' /var/log/horizon-installer.log; do sleep 2; done", 120)
+    if not os.environ.get("HZ_RESUME"):      # HZ_RESUME=1: la carta è già stata scelta
+        iso = os.environ["HZ_ISO2"]
+        start(r.name, iso=os.path.join(ROOT, "out", iso), diag=True, mode=fw)   # stesso disco, niente new_disk
+        r.login("horizon")
+        r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
+        r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
+        time.sleep(45)
+        found = r.sh("sudo cat /run/horizon-installer/systems.json | python3 -c \"import json,sys;"
+                     "print([(s['kind'],s['name'],s['ok'],s.get('users')) for s in json.load(sys.stdin)])\"")
+        print("[test] sistemi trovati:", found, flush=True)
+        r.shot("benvenuto")
+        r.click(START, 12); r.shot("disco")
+        r.click(FOUND, 3); r.shot("disco-passaggio")      # seconda carta = primo sistema trovato
+        r.sh("until sudo grep -q 'riapro l.installer con /etc/calamares/keep' /var/log/horizon-installer.log; do sleep 2; done", 120)
     r.sh("sleep 3; until pgrep -x calamares >/dev/null; do sleep 2; done", 120)
     time.sleep(40); r.shot("conserva")
     r.click(NEXT, 10); r.shot("posizione")
@@ -336,22 +343,82 @@ def phase_keepverify(fw, r, e):
     json.dump(res, open(os.path.join(r.out, "keep-verify.json"), "w"), indent=2, ensure_ascii=False)
     kok = (all(res["files"].values()) and res["sha_ok"] and res["id_same"] and res["hash_same"]
            and res["sudo"].endswith("0") and res["hostname"] == "pc-di-prova" and res["wifi"].endswith("1")
-           and res["flatpak"] == seed["flatpak"] and "0.3.0.1" in res["os_after"])
+           and res["flatpak"] == seed["flatpak"] and res["os_after"] != res["os_before"])
     print("ESITO CONSERVA:", "OK" if kok else "FALLITO", flush=True)
     return ok and kok
 
 
+# --- accanto a Windows --------------------------------------------------------------------------------
+# Un FINTO Windows (partizioni e file come quelli veri, ma non si avvia): prova che l'installer lo trova, restringe la
+# sua partizione senza perdere file e lo mette nel menu di avvio. Non prova l'avvio di un Windows vero.
+WIN_DISK = "80G"
+WIN_PREP = """set -e
+sfdisk -q /dev/vda <<S
+label: gpt
+size=100M,type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B,name="EFI system partition"
+size=16M,type=E3C9E316-0B5C-4DB8-817D-F92DF00215AE,name="Microsoft reserved partition"
+size=79G,type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7,name="Basic data partition"
+type=DE94BBA4-06D1-4D40-A16A-BFD50179D6AC
+S
+udevadm settle
+mkfs.vfat -F32 /dev/vda1; mkfs.ntfs -Q -L Windows /dev/vda3; mkfs.ntfs -Q -L Recovery /dev/vda4
+mkdir -p /w /e; mount -t ntfs3 /dev/vda3 /w || mount -t ntfs-3g /dev/vda3 /w; mount /dev/vda1 /e
+mkdir -p /w/Windows/System32/config /w/Users/Mario/Documents /w/ProgramData /e/EFI/Microsoft/Boot /e/EFI/Boot
+echo k > /w/Windows/System32/ntoskrnl.exe; echo w > /w/Windows/System32/winload.efi; echo s > /w/Windows/System32/config/SOFTWARE
+cp /usr/lib/shim/shimx64.efi.signed /e/EFI/Microsoft/Boot/bootmgfw.efi 2>/dev/null || cp /cdrom/EFI/boot/bootx64.efi /e/EFI/Microsoft/Boot/bootmgfw.efi
+echo b > /e/EFI/Microsoft/Boot/BCD
+for i in 1 2 3 4 5 6; do dd if=/dev/urandom of=/w/Users/Mario/Documents/$i.bin bs=1M count=100 status=none; done
+cd /w/Users/Mario/Documents; sha256sum *.bin > prova.sha; cd /; sync; umount /w /e; echo WINOK
+"""
+
+
+def phase_winprep(r):
+    start(r.name, iso=os.path.join(ROOT, "out", os.environ["HZ_ISO"]), new_disk=True, disk=WIN_DISK, diag=True)
+    r.login("horizon")
+    r.sh("sudo systemctl mask --runtime poweroff.target; sudo systemctl stop sddm; sleep 3", 60)
+    b = base64.b64encode(WIN_PREP.encode()).decode()
+    r.sh(": > /tmp/w.b64")
+    for i in range(0, len(b), 600):
+        r.sh(f"printf %s {b[i:i + 600]} >> /tmp/w.b64")
+    out = r.sh("base64 -d /tmp/w.b64 | sudo bash 2>&1 | tail -5", 600)
+    print("[test] finto Windows:", out, flush=True)
+    vm.cmd_stop(argparse.Namespace(name=r.name))
+    if "WINOK" not in out:
+        raise RuntimeError("finto Windows non preparato")
+
+
+def phase_wininstall(r, e):
+    start(r.name, iso=os.path.join(ROOT, "out", os.environ["HZ_ISO"]), disk=WIN_DISK, diag=True, keep_vars=True)
+    r.login("horizon")
+    r.sh("until nmcli -t general status | grep -q '^connected'; do sleep 2; done", 600)
+    r.sh("until pgrep -x calamares >/dev/null; do sleep 3; done", 900)
+    time.sleep(45)
+    print("[test] sistemi trovati:", r.sh("sudo cat /run/horizon-installer/systems.json | cut -c1-600"), flush=True)
+    r.click(START, 12); r.shot("disco")
+    r.click(FOUND, 3)
+    r.sh("until sudo grep -q 'riapro l.installer con /etc/calamares/windows' /var/log/horizon-installer.log; do sleep 2; done", 120)
+    r.sh("sleep 3; until pgrep -x calamares >/dev/null; do sleep 2; done", 120)
+    time.sleep(40); r.shot("posizione")
+    r.click(NEXT, 10); r.shot("tastiera")
+    r.click(NEXT, 20); r.shot("partizioni")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=list(EXPECT) + ["keep"])
-    ap.add_argument("--fw", default="uefi", choices=["uefi", "sb"])
-    ap.add_argument("--phase", default="all", choices=["all", "install", "verify", "seed", "keep"])
+    ap.add_argument("mode", choices=list(EXPECT) + ["keep", "windows"])
+    ap.add_argument("--fw", default="uefi", choices=["uefi", "sb", "bios"])
+    ap.add_argument("--phase", default="all", choices=["all", "install", "verify", "seed", "keep", "winprep"])
     ap.add_argument("--mem", type=int, default=None, help="RAM della VM in MiB (8192; 4096 per lowspec)")
     a = ap.parse_args()
     global MEM
     MEM = a.mem or (4096 if a.mode == "lowspec" else 8192)
     e = env()
-    r = Run(f"inst-{a.mode}", os.path.join(vm.RUNS, f"install-{a.mode}"))
+    name = os.environ.get("HZ_RUN") or (a.mode if a.fw == "uefi" else f"{a.mode}-{a.fw}")   # HZ_RUN: altro nome per disco e cartella
+    r = Run(f"inst-{name}", os.path.join(vm.RUNS, f"install-{name}"))
+    if a.mode == "windows":   # si ferma alla pagina Partizioni: la partizione da restringere si sceglie a mano
+        phase_winprep(r)
+        phase_wininstall(r, e)
+        return
     if a.mode == "keep":   # HZ_ISO = versione vecchia, HZ_ISO2 = versione con "Installa e conserva tutto"
         if a.phase in ("all", "install"):
             phase_install("typical", a.fw, r, e)

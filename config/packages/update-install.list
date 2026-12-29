@@ -1,0 +1,3 @@
+# Pacchetti che l'aggiornamento installa se mancano, anche se c'erano già nella versione di base (UPDATE_BASE):
+# le installazioni vecchie li hanno persi con la pulizia di fine installazione.
+fdisk

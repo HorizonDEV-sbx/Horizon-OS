@@ -149,5 +149,17 @@ class Boot(unittest.TestCase):
             self.assertFalse(R.ms_url(u), u)
 
 
+class Avvio(unittest.TestCase):
+    def test_finestra_non_chiede_lo_schermo_intero(self):
+        # cage/wlroots si chiude con un errore: schermo nero (Recovery 1.0.0)
+        with open(os.path.join(ROOT, "recovery/app/qml/Main.qml")) as f:
+            code = [x for x in f if not x.strip().startswith("//")]
+        self.assertFalse([x for x in code if "FullScreen" in x])
+
+    def test_dvd_senza_by_label(self):
+        with open(os.path.join(ROOT, "recovery/initramfs/horizonrec")) as f:
+            self.assertIn("blkid -L", f.read())
+
+
 if __name__ == "__main__":
     unittest.main()

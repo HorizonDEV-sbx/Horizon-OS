@@ -8,7 +8,8 @@ Window {
     id: win
     width: 1280; height: 800
     visible: true
-    visibility: Window.FullScreen
+    // Niente visibility: FullScreen. Cage mette già la finestra a tutto schermo, e si chiude con un errore (wlroots:
+    // "surface->initialized") se la finestra lo chiede prima di essere pronta: restava lo schermo nero.
     title: "Horizon Recovery"
     color: "#0b2a3a"
 
