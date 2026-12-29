@@ -45,13 +45,44 @@ class Installer(unittest.TestCase):
         run = read("installer/bin/run-installer")
         self.assertLess(run.index("start-page.js"), run.index("calamares -d -c"))
         for d in ("keep", "windows"):
-            self.assertNotIn("welcomeq", read(f"installer/{d}/settings.conf"))
+            self.assertNotRegex(read(f"installer/{d}/settings.conf"), r"- welcomeq\n")   # quella col suo pulsante
 
     def test_fdisk_resta_dopo_la_pulizia(self):
         # finalize fa "autoremove": quello che serve a SoftLock va chiesto per nome, e l'aggiornamento lo rimette
         for f in ("base", "update-install"):
             self.assertRegex(read(f"config/packages/{f}.list"), r"(?m)^fdisk$")
         self.assertIn("update-install.list", read("build/stages/97-update-iso.sh"))
+
+    def test_disco_visibile_dopo_la_recovery(self):
+        # la partizione HZ_INSTALLER non deve far scartare il disco a Calamares; un vero CD sì
+        import os, subprocess, tempfile
+        self.assertIn('"PATH=$HZ/path:', read("installer/bin/run-installer"))
+        self.assertIn('"$I"/path/*', read("build/stages/50-installer.sh"))
+        with tempfile.TemporaryDirectory() as d:
+            finto = os.path.join(d, "blkid")
+            for label, atteso in (("HZ_INSTALLER", False), ("EFI", True)):
+                with open(finto, "w") as f:
+                    f.write(f"#!/bin/sh\necho '/dev/vda3: LABEL=\"HORIZON\" TYPE=\"iso9660\" PARTLABEL=\"{label}\" PARTUUID=\"x\"'\nexit 0\n")
+                os.chmod(finto, 0o755)
+                sh = read("installer/path/blkid").replace("/usr/sbin/blkid", finto)
+                r = subprocess.run(["bash", "-c", sh, "blkid", "/dev/vda3"], capture_output=True, text=True)
+                self.assertEqual((r.returncode, "iso9660" in r.stdout), (0, atteso))
+                self.assertIn("PARTUUID", r.stdout)
+
+    def test_accanto_a_windows_ha_lo_spazio_minimo(self):
+        # senza requiredStorage Calamares non permette di restringere la partizione di Windows
+        num = lambda p: re.search(r"^\s*requiredStorage:\s*([\d.]+)", read(p), re.M).group(1)
+        qui = num("installer/windows/partition.conf")
+        self.assertIn(".", qui)          # un intero verrebbe ignorato (Calamares::getDouble non accetta LongLong)
+        self.assertEqual(float(qui), float(num("installer/calamares/modules/welcomeq.conf")))
+
+    def test_pagina_accanto_a_windows(self):
+        # la pagina porta i requisiti del benvenuto: senza, Partizioni nasconde "Installa accanto"
+        pulito = lambda p: [l for l in read(p).splitlines() if not l.startswith(("#", "qmlFilename"))]
+        self.assertEqual(pulito("installer/windows/welcomeq-windowsinfo.conf"), pulito("installer/calamares/modules/welcomeq.conf"))
+        self.assertIn("- show:\n  - welcomeq@windowsinfo\n", read("installer/windows/settings.conf"))
+        self.assertIn("welcomeq-windowsinfo.conf", read("build/stages/50-installer.sh"))
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "installer/calamares/branding/horizon/windowsinfo.qml")))
 
     def test_motivo_dell_errore(self):
         path = os.path.join(ROOT, "installer/bin/show-error")

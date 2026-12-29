@@ -26,6 +26,7 @@ for c in keep windows; do
 done
 rm -f "$CHROOT/etc/calamares/windows/modules/partition.conf"
 install -m644 "$I/windows/partition.conf" "$CHROOT/etc/calamares/windows/modules/partition.conf"
+install -m644 "$I/windows/welcomeq-windowsinfo.conf" "$CHROOT/etc/calamares/windows/modules/"
 # run-installer apre Calamares con "-c": allora cerca i file QML solo lì dentro e senza "qml" non parte
 for d in "" /keep /windows; do ln -sfn /usr/share/calamares/qml "$CHROOT/etc/calamares$d/qml"; done
 [[ -d $CHROOT/usr/share/calamares/qml ]] || die "manca /usr/share/calamares/qml: l'installer non partirebbe"
@@ -47,6 +48,8 @@ mkdir -p "$H/installer/profiles"
 install -m755 "$I"/bin/* "$H/installer/"
 chmod 644 "$H/installer/common.sh"
 install -m644 "$I"/profiles/* "$H/installer/profiles/"
+mkdir -p "$H/installer/path"
+install -m755 "$I"/path/* "$H/installer/path/"
 install -m755 "$I/session/horizon-installer-session" "$H/installer/"
 install -m644 "$SRC/config/third-party.conf" "$H/third-party.conf"
 

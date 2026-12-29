@@ -43,7 +43,7 @@ while :; do
       if [[ -s $NEXT ]]; then sleep 0.3; sudo pkill -x calamares; break; fi
     done ) &
   watcher=$!
-  sudo -E env HOME=/root QT_QPA_PLATFORMTHEME=kde XDG_CURRENT_DESKTOP=KDE QML_XHR_ALLOW_FILE_WRITE=1 \
+  sudo -E env "PATH=$HZ/path:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME=/root QT_QPA_PLATFORMTHEME=kde XDG_CURRENT_DESKTOP=KDE QML_XHR_ALLOW_FILE_WRITE=1 \
     calamares -d -c "$conf" 2>&1 | sudo tee /var/log/horizon-calamares.log >/dev/null
   rc=${PIPESTATUS[0]}
   kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null

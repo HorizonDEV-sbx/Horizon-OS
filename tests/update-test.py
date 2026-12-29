@@ -133,7 +133,8 @@ def verify(r, e):
     r.shot("desktop-aggiornato")
     print(json.dumps(res, indent=1, ensure_ascii=False), flush=True)
     json.dump(res, open(os.path.join(r.out, "verify.json"), "w"), indent=1, ensure_ascii=False)
-    return VERSION in res["os"] and not res["failed_units"].strip() and "horizon-update-gui" in res["apps"] and up \
+    # dalla 1.0.0 il nome del sistema è "Horizon OS 1 Sunrise": la versione precisa è quella di horizon-os-core
+    return res["core"].strip() == VERSION and not res["failed_units"].strip() and "horizon-update-gui" in res["apps"] and up \
         and res["plasma_theme"].strip() == "horizon" and res["start_icon"].strip() not in ("", "0") \
         and (res["floating"].split() or ["0"])[0] != "0"
 

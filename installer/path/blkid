@@ -1,0 +1,11 @@
+#!/bin/bash
+# blkid per Calamares (run-installer lo mette per primo nel PATH).
+# Calamares scarta come "CD" ogni disco con una partizione iso9660: dopo Horizon Recovery l'installer parte proprio
+# da una partizione così (HZ_INSTALLER) sul disco del PC, che sparirebbe ("Non ci sono partizioni su cui installare").
+# Solo per quella partizione il tipo viene cambiato; chiavette e DVD veri restano esclusi.
+out=$(/usr/sbin/blkid "$@"); rc=$?
+while IFS= read -r l; do
+  [[ $l == *' PARTLABEL="HZ_INSTALLER"'* ]] && l=${l//iso9660/horizon-installer}
+  [[ -z $l ]] || printf '%s\n' "$l"
+done <<<"$out"
+exit $rc
