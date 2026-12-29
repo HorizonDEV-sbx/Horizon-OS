@@ -39,6 +39,7 @@ import tempfile
 KEY = "/usr/share/horizon/keys/horizon-update.pub"
 STATE = "/var/lib/horizon"
 HISTORY = f"{STATE}/update-history.jsonl"
+PENDING = f"{STATE}/update-pending"             # versione di un aggiornamento cominciato e non finito
 LOG = "/var/log/horizon/update.log"
 WORKDIR = "/run/horizon-update"
 APP_ID = "HORIZON-OS-UPDATE"
@@ -176,7 +177,7 @@ def describe(path, deep=True):
     info = {"path": path, "file": os.path.basename(path), "dir": os.path.dirname(path),
             "size": os.path.getsize(path), "version": version, "min_version": minimum,
             "current": cur, "notes": [], "date": "", "verified": None}
-    if vtuple(version) <= vtuple(cur):
+    if vtuple(version) <= vtuple(cur) and not unfinished(version, cur):
         info["state"] = "installed"
     elif vtuple(cur) < vtuple(minimum):
         info["state"] = "incompatible"
@@ -258,6 +259,21 @@ def history():
     except OSError:
         pass
     return list(reversed(runs))
+
+
+def unfinished(version, cur):
+    """L'aggiornamento a questa versione è rimasto a metà (corrente mancata, errore)? Il sistema può già dire di essere
+    alla versione nuova, ma vanno finiti i pacchetti: si può rifare."""
+    if version != cur:
+        return False
+    try:
+        with open(PENDING, encoding="utf-8") as f:
+            if f.read().strip() == version:
+                return True
+    except OSError:
+        pass
+    runs = [h for h in history() if h.get("to") == version]      # interrotto con una versione che non lasciava il segno
+    return bool(runs) and not runs[0].get("ok")
 
 
 # ------------------------------------------------------------------ installazione (root)
@@ -420,7 +436,7 @@ def _apply(path, force, trust_iso_key):
     if not ids:
         raise Fail(not_update_reason(path))
     cur = current_version()
-    if vtuple(ids[0]) <= vtuple(cur) and not force:
+    if vtuple(ids[0]) <= vtuple(cur) and not force and not unfinished(ids[0], cur):
         raise Fail(f"Horizon OS {ids[0]} è già installato (versione attuale {cur})")
     if vtuple(cur) < vtuple(ids[1]):
         raise Fail(f"questo aggiornamento richiede almeno la versione {ids[1]} (attuale {cur})")
@@ -458,12 +474,23 @@ def _apply(path, force, trust_iso_key):
         sh(["dpkg", "--configure", "-a"], check=False)
         sh(["apt-get", "-q", "update"] + opts)
 
+        allowed = set(man.get("remove", []))
+        with open(PENDING, "w", encoding="utf-8") as f:
+            f.write(ids[0] + "\n")
+        os.chmod(PENDING, 0o644)
+        # Resti di un aggiornamento interrotto: prima si finisce quello, altrimenti APT rifiuta tutto il resto
+        if sh(["dpkg", "--audit"], check=False).stdout.strip() or sh(["apt-get", "check"] + opts, check=False).returncode != 0:
+            fix = ["--fix-broken", "install"]
+            bad = [p for p in simulate(fix, opts)[0] if p not in allowed]
+            if bad:
+                raise Fail("la riparazione rimuoverebbe pacchetti installati: " + ", ".join(sorted(set(bad))[:8]))
+            apt_run(fix, opts, 26, 2, "Riparazione dell'aggiornamento interrotto")
+
         installed = set(sh(["dpkg-query", "-W", "-f=${Package}\\n"]).stdout.split())
         want = [p for p in man.get("install", []) if p not in installed]
         core = man.get("core_package")
         if core:
             want.append(core)
-        allowed = set(man.get("remove", []))
         removes = []
         for args in (["dist-upgrade"], ["install"] + want if want else None):
             if args:
@@ -492,6 +519,8 @@ def _apply(path, force, trust_iso_key):
         with open(HISTORY, "a", encoding="utf-8") as f:
             f.write(json.dumps({"date": started, "from": cur, "to": new, "file": os.path.basename(path),
                                 "ok": True}, ensure_ascii=False) + "\n")
+        if os.path.exists(PENDING):
+            os.remove(PENDING)
         open("/run/reboot-required", "w").write("*** Riavvio necessario per completare l'aggiornamento ***\n")
         say(f"=== completato: ora Horizon OS {new}")
     except Fail as e:

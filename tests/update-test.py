@@ -79,10 +79,11 @@ def bootstrap(r, e):
          "for i in $(seq 1 300); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; echo ok", 400)
     time.sleep(30)
     # ...e la barra attaccata al bordo (non sospesa), come nelle installazioni più vecchie
-    r.sh("touch ~/.local/state/horizon/migrated-0.2.2-panel; "
+    # (chi ha già fatto il passo della 0.2.3 l'ha già sospesa: da lì in poi è una scelta dell'utente e non si tocca)
+    r.sh("test -e ~/.local/state/horizon/migrated-0.2.3-panel || { touch ~/.local/state/horizon/migrated-0.2.2-panel; "
          "export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; "
          "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
-         "'panels().forEach(function (p) { p.floating = false; })'; echo ok", 60)
+         "'panels().forEach(function (p) { p.floating = false; })'; }; echo ok", 60)
     time.sleep(10)
     r.shot("barra-non-sospesa")
     out = r.sh(f"if command -v horizon-update >/dev/null; then sudo horizon-update apply ~/Aggiornamenti/{iso}; "

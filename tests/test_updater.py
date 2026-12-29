@@ -35,6 +35,27 @@ class Uno(unittest.TestCase):
                 pass
 
 
+class AMeta(unittest.TestCase):
+    def test_aggiornamento_interrotto_si_puo_rifare(self):
+        old = engine.PENDING, engine.HISTORY
+        with tempfile.TemporaryDirectory() as d:
+            engine.PENDING, engine.HISTORY = os.path.join(d, "p"), os.path.join(d, "h")
+            try:
+                self.assertFalse(engine.unfinished("1.0.2", "1.0.2"))                      # installazione nuova
+                with open(engine.HISTORY, "w") as f:
+                    f.write('{"to": "1.0.2", "ok": false}\n')
+                self.assertTrue(engine.unfinished("1.0.2", "1.0.2"))
+                self.assertFalse(engine.unfinished("1.0.1", "1.0.2"))                      # mai tornare indietro
+                with open(engine.HISTORY, "a") as f:
+                    f.write('{"to": "1.0.2", "ok": true}\n')
+                self.assertFalse(engine.unfinished("1.0.2", "1.0.2"))
+                with open(engine.PENDING, "w") as f:                                       # corrente mancata: niente storia
+                    f.write("1.0.2\n")
+                self.assertTrue(engine.unfinished("1.0.2", "1.0.2"))
+            finally:
+                engine.PENDING, engine.HISTORY = old
+
+
 class Versions(unittest.TestCase):
     def test_order(self):
         v = engine.vtuple
