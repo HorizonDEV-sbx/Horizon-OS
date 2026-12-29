@@ -1,0 +1,13 @@
+#!/bin/sh
+# Horizon SoftLock: voce del BIOS/UEFI nel menu di avvio, nascosta quando il blocco è attivo.
+# Sostituisce 30_uefi-firmware. horizon_softlock sta in grubenv (apps/softlock/engine.py); se manca, il blocco è attivo.
+cat <<'EOF'
+if [ "$grub_platform" = "efi" -a "$horizon_softlock" = "off" ]; then
+	fwsetup --is-supported
+	if [ "$?" = 0 ]; then
+		menuentry 'Impostazioni del BIOS (UEFI)' $menuentry_id_option 'uefi-firmware' {
+			fwsetup
+		}
+	fi
+fi
+EOF

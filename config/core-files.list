@@ -42,4 +42,6 @@ usr/share/wallpapers/HorizonViola
 usr/share/initramfs-tools/hooks/horizon-uninstall
 usr/share/initramfs-tools/scripts/local-bottom/horizon-uninstall
 etc/udev/rules.d/61-horizon-softlock.rules
-usr/share/plasma/systemsettings/externalmodules/horizon-softlock-settings.desktop
+usr/share/polkit-1/rules.d/40-horizon-softlock.rules
+etc/grub.d/31_horizon-bios
+usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_horizon_*.so

@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Name": "Horizon SoftLock",
+        "Description": "Blocca le impostazioni del BIOS e l'installazione di un altro sistema",
+        "Icon": "horizon-softlock"
+    },
+    "X-KDE-Keywords": "softlock,blocco,bios,uefi,firmware,avvio,protezione,usb,horizon",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 6
+}

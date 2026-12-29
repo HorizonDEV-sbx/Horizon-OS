@@ -77,6 +77,8 @@ fi
 rm -rf "$CHROOT/tmp/upd" "$CHROOT"/var/lib/apt/lists/*
 chroot_umount
 [[ -z $missing ]] || die "pacchetti non scaricabili: $missing"
+dpkg-deb --fsys-tarfile "$WORK/core/horizon-os-core_${HORIZON_VERSION}_all.deb" | tar -t >/dev/null \
+  || die "horizon-os-core rovinato: rifare lo stage 85 (su Mac prima: make emulation)"
 cp "$WORK/core/horizon-os-core_${HORIZON_VERSION}_all.deb" "$U/repo/"
 
 # Pacchetti nuovi installati esplicitamente (apt-mark manual): l'aggiornamento li installa

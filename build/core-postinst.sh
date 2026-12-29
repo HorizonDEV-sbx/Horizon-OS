@@ -27,6 +27,11 @@ for scope in system user; do
 done
 [ -d /run/systemd/system ] && systemctl daemon-reload || true
 
+# SoftLock: la voce del BIOS nel menu di GRUB la scrive 31_horizon-bios, non più quella di Ubuntu
+if [ -f /etc/grub.d/30_uefi-firmware ] && ! dpkg-statoverride --list /etc/grub.d/30_uefi-firmware >/dev/null; then
+  dpkg-statoverride --update --add root root 0644 /etc/grub.d/30_uefi-firmware || true
+fi
+
 gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
 update-desktop-database -q /usr/share/applications 2>/dev/null || true
 update-desktop-database -q /usr/local/share/applications 2>/dev/null || true

@@ -54,8 +54,21 @@ wrapper horizon-vr-station           /usr/lib/horizon/apps/vrstation/main.py
 wrapper horizon-vault                /usr/lib/horizon/apps/vault/main.py
 wrapper horizon-workspace            /usr/lib/horizon/apps/workspace/main.py
 wrapper horizon-account              /usr/lib/horizon/apps/account/main.py
-wrapper horizon-uninstall-gui        /usr/lib/horizon/apps/uninstall/main.py
-wrapper horizon-softlock-gui         /usr/lib/horizon/apps/softlock/main.py
+# SoftLock e Disinstalla sono schede di Impostazioni (1.0.2): questi comandi le aprono
+for n in softlock uninstall; do
+  printf '#!/bin/sh\n# Horizon OS: apre la scheda di Impostazioni\nexec systemsettings kcm_horizon_%s\n' "$n" > "$B/horizon-$n-gui"
+  chmod 755 "$B/horizon-$n-gui"
+done
+cmake -S "$AP/settings" -B "$WORK/settings-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF >/dev/null
+cmake --build "$WORK/settings-build" -j"$(nproc)" 2>&1 | tail -5
+rm -f "$CHROOT/usr/share/applications/org.horizon.softlock.desktop" "$CHROOT/usr/share/applications/org.horizon.uninstall.desktop" \
+      "$CHROOT/usr/share/plasma/systemsettings/externalmodules/horizon-softlock-settings.desktop"
+KCMS=$CHROOT/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings
+for n in softlock uninstall; do
+  so=$(find "$WORK/settings-build" -name "kcm_horizon_$n.so" | head -1)
+  [[ -n $so ]] || die "manca la scheda kcm_horizon_$n"
+  install -m644 "$so" "$KCMS/"; strip "$KCMS/kcm_horizon_$n.so"
+done
 ln -sf /usr/lib/horizon/apps/softlock/engine.py "$B/horizon-softlock"
 ln -sf /usr/lib/horizon/apps/uninstall/engine.py "$B/horizon-uninstall"
 ln -sf /usr/lib/horizon/apps/neo-diagnostics/engine.py "$B/horizon-neo-diagnostics"
@@ -118,7 +131,8 @@ install -m644 "$SRC/config/account.conf" "$CHROOT/usr/share/horizon/account.conf
 install -m644 "$AP/softlock/system/horizon-softlock.service" "$CHROOT/etc/systemd/system/"
 install -m644 "$AP"/softlock/system/horizon-softlock-notify.{path,service} "$CHROOT/usr/lib/systemd/user/"
 install -m644 "$AP/softlock/system/61-horizon-softlock.rules" "$CHROOT/etc/udev/rules.d/"
-install -m644 "$AP/softlock/system/horizon-softlock-settings.desktop" "$CHROOT/usr/share/plasma/systemsettings/externalmodules/"
+install -m644 "$AP/softlock/system/40-horizon-softlock.rules" "$CHROOT/usr/share/polkit-1/rules.d/"
+install -m755 "$AP/softlock/system/31_horizon-bios" "$CHROOT/etc/grub.d/"
 in_chroot systemctl enable horizon-softlock.service
 in_chroot systemctl --global enable horizon-softlock-notify.path
 

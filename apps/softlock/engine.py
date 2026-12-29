@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Horizon SoftLock (1.0.0): evita che un altro sistema venga installato sopra Horizon OS per sbaglio o di nascosto.
+"""Horizon SoftLock: blocca le impostazioni del BIOS/UEFI da Horizon OS e l'installazione di un altro sistema sopra Horizon OS.
+Si comanda dalla scheda "Horizon SoftLock" di Impostazioni (apps/settings/softlock).
 
   horizon-softlock status [--json]      attivo o no, e cosa protegge
   sudo horizon-softlock on | off        attiva o disattiva
   sudo horizon-softlock apply           rimette le protezioni (all'avvio e allo spegnimento)
 
 Con SoftLock attivo:
+  - Horizon OS non apre le impostazioni del BIOS/UEFI: né dal menu di spegnimento, né con systemctl (anche da root: la
+    richiesta viene tolta allo spegnimento), né dal menu di GRUB, né con fwupd (system/40-horizon-softlock.rules);
   - le chiavette USB e la rete stanno dopo i sistemi installati nell'ordine di avvio UEFI;
   - le partizioni di Horizon OS hanno l'attributo GPT "RequiredPartition" (richiesta dal PC);
   - collegando una chiavetta di installazione arriva un avviso;
   - Horizon Recovery non prepara un altro sistema finché SoftLock non è disattivato (qui o nella Recovery).
 
-È un blocco "soft": un sistema avviato da chiavetta con il menu di avvio del PC non passa da Horizon OS e può
-ignorarlo. Il blocco completo è la password del BIOS/UEFI. Non si usano password del disco: perderle vuol dire
+È un blocco "soft": il tasto del BIOS e il menu di avvio all'accensione arrivano prima di Horizon OS, che non può
+fermarli. Il blocco completo è la password del BIOS/UEFI, che si mette dal BIOS: qui si legge solo se c'è. Non si usano password del disco: perderle vuol dire
 perdere i file. Si disattiva anche con "Disinstalla Horizon OS".
 """
+import glob
 import importlib.util
 import json
 import os
@@ -22,11 +26,15 @@ import re
 import subprocess
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))
 STATE = "/etc/horizon/softlock"                 # "off" = disattivato; assente o altro = attivo
 PLAN = "/.horizon-uninstall/plan"
 EVENT = "/run/horizon/softlock-usb"
 FLAG = "RequiredPartition"
+OS_INDICATIONS = "/sys/firmware/efi/efivars/OsIndications-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+BOOT_TO_FW = 1                                  # EFI_OS_INDICATIONS_BOOT_TO_FW_UI
+GRUBENV = "/boot/grub/grubenv"                  # letto da /etc/grub.d/31_horizon-bios
+FW_ATTRS = "/sys/class/firmware-attributes"
 ENV = {**os.environ, "LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
 
 
@@ -51,6 +59,54 @@ def enabled():
 
 def live():
     return os.path.isdir("/cdrom/casper")
+
+
+# ------------------------------------------------------------------ impostazioni del BIOS/UEFI
+def without_fw(raw):
+    """Variabile OsIndications senza la richiesta di aprire il BIOS, o None se non c'era. Gli altri bit restano (aggiornamenti firmware)."""
+    if len(raw) != 12:
+        return None
+    val = int.from_bytes(raw[4:], "little")
+    return raw[:4] + (val & ~BOOT_TO_FW).to_bytes(8, "little") if val & BOOT_TO_FW else None
+
+
+def cancel_fw():
+    try:
+        with open(OS_INDICATIONS, "rb") as f:
+            new = without_fw(f.read())
+    except FileNotFoundError:
+        return
+    if new:
+        fd = os.open(OS_INDICATIONS, os.O_WRONLY)      # efivarfs: una sola scrittura, senza troncare
+        try:
+            os.write(fd, new)
+        finally:
+            os.close(fd)
+
+
+def grub_entry(on):
+    """Nasconde o rimette la voce del BIOS nel menu di GRUB."""
+    if not os.path.isdir(os.path.dirname(GRUBENV)):
+        return
+    want = "horizon_softlock=" + ("on" if on else "off")
+    if want not in run("grub-editenv", GRUBENV, "list").splitlines():
+        run("grub-editenv", GRUBENV, "set", want, check=True)
+
+
+def bios_password():
+    """True/False se il PC dice se c'è una password di amministratore del BIOS (alcuni Dell, HP, Lenovo); altrimenti None."""
+    found = None
+    for p in glob.glob(f"{FW_ATTRS}/*/authentication/*/"):
+        try:
+            with open(p + "role") as f:
+                role = f.read().strip()
+            with open(p + "is_enabled") as f:
+                on = f.read().strip() == "1"
+        except OSError:
+            continue
+        if role == "bios-admin":
+            found = bool(found) or on
+    return found
 
 
 # ------------------------------------------------------------------ ordine di avvio
@@ -116,7 +172,7 @@ def apply():
         return
     on = enabled() and not os.path.exists(PLAN)      # con la disinstallazione pronta il blocco è già tolto
     problems = []
-    for step in ((lambda: mark(on)),) + ((fix_boot,) if on else ()):
+    for step in (lambda: mark(on), lambda: grub_entry(on)) + ((cancel_fw, fix_boot) if on else ()):
         try:
             step()
         except (Fail, OSError) as e:
@@ -131,6 +187,7 @@ def switch(on):
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     with open(STATE + ".new", "w") as f:
         f.write("on\n" if on else "off\n")
+    os.chmod(STATE + ".new", 0o644)                 # lo legge anche la regola polkit
     os.replace(STATE + ".new", STATE)
     apply()
 
@@ -156,7 +213,7 @@ def usb_event(env):
 def notify():
     p = subprocess.run(["notify-send", "-a", "Horizon SoftLock", "-i", "horizon-softlock", "-A", "open=Apri SoftLock", "Horizon SoftLock è attivo",
                         "Hai collegato una chiavetta di installazione. Per mettere un altro sistema disattiva prima SoftLock, "
-                        "oppure usa «Disinstalla Horizon OS»."], capture_output=True, text=True)
+                        "oppure vai in Impostazioni → Disinstalla Horizon OS."], capture_output=True, text=True)
     if p.stdout.strip() == "open":
         subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "horizon-softlock-gui"])
 
@@ -165,7 +222,7 @@ def main(argv):
     cmd = argv[0] if argv else "status"
     try:
         if cmd == "status":
-            st = {"enabled": enabled(), "live": live(), "uefi": os.path.isdir("/sys/firmware/efi"), "gpt": bool(parts())}
+            st = {"enabled": enabled(), "live": live(), "uefi": os.path.isdir("/sys/firmware/efi"), "gpt": bool(parts()), "bios_password": bios_password()}
             print(json.dumps(st) if "--json" in argv else ("SoftLock attivo" if st["enabled"] else "SoftLock disattivato"))
         elif cmd == "notify":
             notify()

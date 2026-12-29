@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))
 WORK = "/.horizon-uninstall"
 RECOVERY = "/horizon-recovery"
 FILES = ("vmlinuz", "initrd", "filesystem.squashfs")
@@ -284,10 +284,16 @@ def get_recovery(source):
             os.remove(tmp)
 
 
+def work_dir():
+    """Cartella del piano: non si può elencare, ma chiunque può vedere se il piano c'è. Con 0700 la scheda di Impostazioni,
+    che gira come utente, non sapeva che la disinstallazione era pronta (fino alla 1.0.1)."""
+    os.makedirs(WORK)
+    os.chmod(WORK, 0o711)
+
+
 def write_plan(info, want):
     progress(82, "Preparazione della rimozione")
-    os.makedirs(WORK, mode=0o700)
-    os.chmod(WORK, 0o700)
+    work_dir()
     for rel in KEEP_ETC:
         src = os.path.join("/etc", rel)
         if os.path.exists(src):

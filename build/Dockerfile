@@ -14,5 +14,11 @@ RUN sed -i 's/^Components: main$/Components: main restricted universe multiverse
       gcc libc6-dev libvncserver-dev \
  && rm -rf /var/lib/apt/lists/*
 
+# Schede di Horizon in Impostazioni (apps/settings): plugin KCM, stesse versioni di KDE del sistema
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      g++ cmake make extra-cmake-modules qt6-base-dev qt6-declarative-dev libkf6kcmutils-dev libkf6coreaddons-dev libkf6i18n-dev \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src
 ENTRYPOINT ["/src/build/build.sh"]

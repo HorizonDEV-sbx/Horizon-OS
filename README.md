@@ -6,7 +6,7 @@ Distribuzione Linux per il gaming basata su **Ubuntu 26.04 LTS** ("Resolute Racc
 niente snap, niente telemetria, consumo di RAM a riposo ridotto, tema Sunrise `#1593bf` (con il viola delle prime versioni ancora selezionabile).
 Variante **Horizon Workstation** (scelta nell'installer): niente gaming, driver generici, Firefox, tema blu `#68b2f7`.
 
-> Stato: **versione 1.0.1 "Sunrise"** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
+> Stato: **versione 1.0.2 "Sunrise"** — Fasi 0–8 + aggiornamenti offline da ISO, Horizon Workstation, pulsanti
 > delle finestre in stile macOS (vedi `docs/ACCEPTANCE.md` per cosa è verificato e cosa resta da
 > verificare su hardware reale).
 
@@ -15,6 +15,9 @@ Altre repo del progetto: [Horizon-OS-Tablet](https://github.com/HorizonDEV-sbx/H
 (telefono o tablet come secondo schermo del PC).
 
 **Horizon VR Station** (dalla 0.2.8): la VR con un Meta Quest, giochi VR di Steam e desktop del PC nel visore — guida in [docs/VR.md](docs/VR.md).
+
+**Novità della 1.0.2** ([note](releases/1.0.2.md)): **Horizon SoftLock** e **Disinstalla Horizon OS** sono schede di Impostazioni, e
+SoftLock blocca le impostazioni del BIOS.
 
 **Novità della 1.0.1** ([note](releases/1.0.1.md)): l'installer si apre di nuovo (era rotto nelle ISO dalla 0.3.0.1 alla 1.0.0).
 

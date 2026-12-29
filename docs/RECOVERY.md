@@ -2,7 +2,7 @@
 
 ## Per chi usa il PC
 
-**Disinstalla Horizon OS** è nel menu delle app. Chiede cosa mettere al suo posto:
+**Disinstalla Horizon OS** è una scheda di Impostazioni → Sistema. Chiede cosa mettere al suo posto:
 
 | Scelta | Cosa succede al riavvio |
 |---|---|
@@ -27,9 +27,15 @@ Horizon OS hanno l'attributo GPT `RequiredPartition`, una chiavetta di installaz
 Recovery rifiuta ogni sistema diverso da Horizon OS. Si disattiva da **Impostazioni → Sistema → Horizon SoftLock** (password
 di amministratore), nella Recovery, o con *Disinstalla Horizon OS*. Riga di comando: `horizon-softlock status|on|off`.
 
-**Non è un blocco totale**: chi avvia una chiavetta dal menu di avvio del PC non passa da Horizon OS, e gli installer Linux
-ignorano l'attributo. Il blocco completo è la password del BIOS/UEFI. Niente password del disco: perderla vorrebbe dire
-perdere i file.
+**Impostazioni del BIOS** (dalla 1.0.2): con SoftLock attivo Horizon OS non le apre. Una regola polkit nega la richiesta
+(`40-horizon-softlock.rules`), `horizon-softlock.service` toglie allo spegnimento quella fatta da root (bit 0 di
+`OsIndications`) e la voce sparisce dal menu di GRUB (`31_horizon-bios`, variabile `horizon_softlock` in `grubenv`).
+
+**Non è un blocco totale**: il tasto del BIOS e il menu di avvio all'accensione arrivano prima di Horizon OS, e gli
+installer Linux ignorano l'attributo. Il blocco completo è la password del BIOS/UEFI, che si mette dal BIOS. Niente
+password del disco: perderla vorrebbe dire perdere i file.
+
+Le due schede sono plugin di Impostazioni in `apps/settings/` (C++ e QML); il lavoro lo fanno sempre `engine.py`.
 
 ## Come funziona
 

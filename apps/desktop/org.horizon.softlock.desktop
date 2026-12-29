@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Horizon SoftLock
-Comment=Blocco contro l'installazione di un altro sistema sopra Horizon OS
-Exec=horizon-softlock-gui
-Icon=horizon-softlock
-Categories=System;Settings;
-Keywords=softlock;blocco;protezione;usb;installazione;boot;

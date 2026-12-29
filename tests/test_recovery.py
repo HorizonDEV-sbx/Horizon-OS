@@ -3,7 +3,9 @@
 import importlib.util
 import os
 import random
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -56,6 +58,12 @@ class Decide(unittest.TestCase):
             self.assertTrue(fn == 0 or b <= fs or a >= fs + fn, "lo spazio libero si sovrappone a una partizione")
         fs, fn = plan["free"]
         self.assertTrue(fn == 0 or fs + fn <= s)
+
+    def test_piano_visibile_agli_utenti(self):
+        """La scheda di Impostazioni gira come utente: deve poter vedere che la disinstallazione è pronta."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(U, "WORK", d + "/w"):
+            U.work_dir()
+            self.assertEqual(os.stat(d + "/w").st_mode & 0o777, 0o711)
 
     def test_casuali(self):
         rnd, ok = random.Random(1), 0

@@ -1,0 +1,12 @@
+// Horizon SoftLock: con il blocco attivo nessuno apre o cambia le impostazioni del BIOS da Horizon OS.
+// Lo stato si legge ogni volta da /etc/horizon/softlock ("off" = disattivato, come in apps/softlock/engine.py).
+polkit.addRule(function(action, subject) {
+    if (action.id != "org.freedesktop.login1.set-reboot-to-firmware-setup" &&
+        action.id != "org.freedesktop.fwupd.set-bios-settings")
+        return polkit.Result.NOT_HANDLED;
+    try {
+        if (polkit.spawn(["/usr/bin/cat", "/etc/horizon/softlock"]).trim() == "off")
+            return polkit.Result.NOT_HANDLED;
+    } catch (e) { /* file assente: SoftLock è attivo */ }
+    return polkit.Result.NO;
+});

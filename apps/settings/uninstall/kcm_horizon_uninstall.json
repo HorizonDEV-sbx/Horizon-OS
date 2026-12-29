@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Name": "Disinstalla Horizon OS",
+        "Description": "Toglie Horizon OS conservando i tuoi file",
+        "Icon": "horizon-uninstall"
+    },
+    "X-KDE-Keywords": "disinstalla,rimuovi,uninstall,recovery,ripristino,windows,ubuntu,reinstalla,horizon",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 100
+}

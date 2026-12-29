@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Test di Horizon SoftLock (ordine di avvio, attributi, chiavette) e del rifiuto nella Recovery. Nessun disco viene toccato."""
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -20,6 +22,46 @@ class SoftLock(unittest.TestCase):
         self.assertEqual(S.attrs("RequiredPartition GUID:60\n", True)[1], False)
         self.assertEqual(S.attrs("RequiredPartition GUID:60\n", False), ("GUID:60", True))
         self.assertEqual(S.attrs("\n", False), ("", False))
+
+    def test_bios(self):
+        raw = lambda v: b"\x07\0\0\0" + v.to_bytes(8, "little")
+        self.assertEqual(S.without_fw(raw(1)), raw(0))
+        self.assertEqual(S.without_fw(raw(5)), raw(4))          # l'aggiornamento firmware in attesa resta
+        self.assertIsNone(S.without_fw(raw(4)))
+        self.assertIsNone(S.without_fw(b""))
+
+    def test_richiesta_bios_tolta(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(S, "OS_INDICATIONS", d + "/v"):
+            S.cancel_fw()                                       # variabile assente: nessun errore
+            with open(d + "/v", "wb") as f:
+                f.write(b"\x07\0\0\0\x05" + b"\0" * 7)
+            S.cancel_fw()
+            with open(d + "/v", "rb") as f:
+                self.assertEqual(f.read(), b"\x07\0\0\0\x04" + b"\0" * 7)
+
+    def test_password_bios(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(S, "FW_ATTRS", d):
+            self.assertIsNone(S.bios_password())
+            for role, on in (("power-on", "1"), ("bios-admin", "0")):
+                a = f"{d}/pc/authentication/{role}"
+                os.makedirs(a)
+                for n, v in (("role", role), ("is_enabled", on)):
+                    with open(f"{a}/{n}", "w") as f:
+                        f.write(v + "\n")
+            self.assertIs(S.bios_password(), False)
+            with open(f"{d}/pc/authentication/bios-admin/is_enabled", "w") as f:
+                f.write("1\n")
+            self.assertIs(S.bios_password(), True)
+
+    def test_blocco_applicato(self):
+        """Attivo: toglie la richiesta del BIOS e sistema l'avvio. Disattivato o disinstallazione pronta: no."""
+        for on, plan, want in ((True, False, ["mark1", "grub1", "fw", "boot"]), (False, False, ["mark0", "grub0"]), (True, True, ["mark0", "grub0"])):
+            did = []
+            with mock.patch.multiple(S, live=lambda: False, enabled=lambda: on, mark=lambda o: did.append(f"mark{int(o)}"),
+                                     grub_entry=lambda o: did.append(f"grub{int(o)}"), cancel_fw=lambda: did.append("fw"), fix_boot=lambda: did.append("boot")), \
+                 mock.patch.object(S.os.path, "exists", return_value=plan):
+                S.apply()
+            self.assertEqual(did, want)
 
     def test_chiavette(self):
         for fs, label in (("iso9660", "Ubuntu 26.04 LTS amd64"), ("udf", "CCCOMA_X64FRE_IT-IT_DV9"), ("ntfs", "Ventoy"), ("vfat", "ESD-USB"), ("ntfs", "WIN11_25H2")):
