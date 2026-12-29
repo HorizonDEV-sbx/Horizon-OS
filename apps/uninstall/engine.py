@@ -29,7 +29,7 @@ FILES = ("vmlinuz", "initrd", "filesystem.squashfs")
 APP_ID = "HORIZON-RECOVERY"
 ASSET_RE = re.compile(r"^horizon-recovery-([0-9][0-9A-Za-z.~+-]*?)-amd64\.iso$")
 KEEP_ETC = ("passwd", "shadow", "group", "gshadow", "hostname", "fstab", "machine-id", "locale.conf",
-            "default/keyboard", "timezone", "NetworkManager/system-connections")
+            "default/keyboard", "timezone", "NetworkManager/system-connections", "netplan")
 MIN_RAM = 3_600_000_000          # la Recovery sul disco gira tutta in RAM
 
 

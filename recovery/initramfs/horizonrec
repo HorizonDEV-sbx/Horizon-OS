@@ -44,6 +44,7 @@ mountroot() {
     [ "$(stat -c %s /run/hzrec/ram/filesystem.squashfs)" = "$(stat -c %s $S)" ] || hz_fail "Caricamento non riuscito."
     # reti Wi-Fi salvate da Horizon OS: la Recovery si collega da sola
     [ -n "$uuid" ] && [ -d $M/etc/NetworkManager/system-connections ] && cp -r $M/etc/NetworkManager/system-connections /run/hzrec/nm
+    [ -n "$uuid" ] && [ -d $M/etc/netplan ] && cp -r $M/etc/netplan /run/hzrec/netplan      # dove le salva NetworkManager su Ubuntu
     umount $M
     S=/run/hzrec/ram/filesystem.squashfs
   elif [ -n "$uuid" ]; then

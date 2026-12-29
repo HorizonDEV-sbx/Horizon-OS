@@ -34,6 +34,7 @@ qt6-wayland
 libqt6svg6
 # rete
 network-manager
+netplan.io
 wpasupplicant
 wireless-regdb
 iproute2

@@ -156,6 +156,12 @@ class Avvio(unittest.TestCase):
             code = [x for x in f if not x.strip().startswith("//")]
         self.assertFalse([x for x in code if "FullScreen" in x])
 
+    def test_reti_wifi_di_netplan(self):
+        # NetworkManager su Ubuntu salva le reti in /etc/netplan/90-NM-*.yaml, non in system-connections
+        for p in ("recovery/initramfs/horizonrec", "recovery/system/setup", "installer/calamares/modules/horizonkeep/main.py", "apps/uninstall/engine.py"):
+            with open(os.path.join(ROOT, p)) as f:
+                self.assertIn("netplan", f.read(), p)
+
     def test_dvd_senza_by_label(self):
         with open(os.path.join(ROOT, "recovery/initramfs/horizonrec")) as f:
             self.assertIn("blkid -L", f.read())

@@ -114,7 +114,7 @@ def action_mount():
     # --- salva quello che serve al ripristino ---
     shutil.rmtree(SAVE, ignore_errors=True)
     os.makedirs(SAVE)
-    for rel in ("etc/passwd", "etc/shadow", "etc/group", "etc/gshadow", "etc/hostname", "etc/NetworkManager/system-connections"):
+    for rel in ("etc/passwd", "etc/shadow", "etc/group", "etc/gshadow", "etc/hostname", "etc/NetworkManager/system-connections", "etc/netplan"):
         src = os.path.join(root, rel)
         if os.path.exists(src):
             dst = os.path.join(SAVE, rel)
@@ -290,6 +290,17 @@ def action_restore():
             shutil.copy2(os.path.join(src, n), p)
             os.chmod(p, 0o600)
             os.chown(p, 0, 0)
+
+    # su Ubuntu e Horizon OS NetworkManager salva le reti qui, una per file (90-NM-<uuid>.yaml)
+    src = os.path.join(SAVE, "etc/netplan")
+    if os.path.isdir(src):
+        os.makedirs(root + "/etc/netplan", exist_ok=True)
+        for n in os.listdir(src):
+            if n.startswith("90-NM-") and n.endswith(".yaml"):
+                p = os.path.join(root + "/etc/netplan", n)
+                shutil.copy2(os.path.join(src, n), p)
+                os.chmod(p, 0o600)
+                os.chown(p, 0, 0)
 
     # app Flatpak di sistema
     stash = os.path.join(root, STASH)

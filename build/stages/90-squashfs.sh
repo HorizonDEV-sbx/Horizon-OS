@@ -34,6 +34,7 @@ in_chroot apt-mark showmanual > "$WORK/manual.txt"
 chroot_umount
 
 rm -f "$CHROOT/usr/sbin/policy-rc.d"
+rm -f "$CHROOT"/*.deb                      # scaricato da calamares durante la costruzione, non serve
 rm -rf "$CHROOT"/tmp/* "$CHROOT"/var/tmp/* "$CHROOT"/var/lib/apt/lists/* \
        "$CHROOT"/var/cache/apt/*.bin "$CHROOT"/root/.bash_history
 : > "$CHROOT/etc/machine-id"
