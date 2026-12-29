@@ -21,7 +21,9 @@ Il volume ha application ID "HORIZON-OS-UPDATE <versione> FROM <minima>": la ric
 quello (settore 16), senza montare nulla.
 """
 import argparse
+import contextlib
 import datetime
+import fcntl
 import glob
 import hashlib
 import json
@@ -363,6 +365,7 @@ def verify_tree(mnt, trust_iso_key):
 
 
 STAGING = f"{STATE}/staging"
+LOCK = "/run/horizon-update.lock"
 
 
 def _private_copy(path):
@@ -382,9 +385,29 @@ def _private_copy(path):
     return dst
 
 
+@contextlib.contextmanager
+def single(lock=LOCK):
+    """Un aggiornamento alla volta: il secondo (per esempio quello automatico mentre si aggiorna a mano) toglierebbe
+    la copia della ISO e la cartella di lavoro al primo, lasciando i pacchetti a metà (fino alla 1.0.1)."""
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR, 0o600)     # non passa ai processi figli: si libera quando finiamo
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Fail("un altro aggiornamento è già in corso: aspetta che finisca")
+        yield
+    finally:
+        os.close(fd)
+
+
 def apply(path, force=False, trust_iso_key=False):
     if os.geteuid() != 0:
         raise Fail("servono i privilegi di amministratore")
+    with single():
+        _apply(path, force, trust_iso_key)
+
+
+def _apply(path, force, trust_iso_key):
     path = os.path.realpath(path)
     if not (os.path.isfile(path) and path.lower().endswith(".iso")):
         raise Fail("file non valido")

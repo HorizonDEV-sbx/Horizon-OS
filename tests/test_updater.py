@@ -23,6 +23,18 @@ def have_tools():
     return p.returncode == 0
 
 
+class Uno(unittest.TestCase):
+    def test_un_aggiornamento_alla_volta(self):
+        with tempfile.TemporaryDirectory() as d:
+            lock = os.path.join(d, "lock")
+            with engine.single(lock):
+                with self.assertRaisesRegex(engine.Fail, "già in corso"):
+                    with engine.single(lock):
+                        self.fail("è partito un secondo aggiornamento")
+            with engine.single(lock):            # finito il primo, si può
+                pass
+
+
 class Versions(unittest.TestCase):
     def test_order(self):
         v = engine.vtuple
