@@ -1,0 +1,13 @@
+# Macchina virtuale ARM di sviluppo: sessione Plasma vera + horizon-shell, veloce sui Mac (HVF). Mai distribuita.
+FROM horizon-shell-dev
+RUN apt-get update && apt-get install -y --no-install-recommends linux-image-virtual initramfs-tools systemd-sysv udev libpam-systemd kbd \
+  openssh-server network-manager upower power-profiles-daemon pipewire wireplumber pipewire-pulse pulseaudio-utils polkitd iproute2 e2fsprogs \
+  bluez kwin-addons libnotify-bin plasma-session-wayland language-pack-kde-it language-pack-it wtype dbus-user-session rsync
+RUN useradd -m -s /bin/bash -G video,render,input,sudo prova && passwd -d prova && passwd -d root \
+ && mkdir -p /root/.ssh /home/prova/.ssh /src && printf 'PermitEmptyPasswords no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/dev.conf \
+ && printf '/dev/vda / ext4 defaults 0 1\nsrc /src 9p trans=virtio,version=9p2000.L,ro,nofail 0 0\n' > /etc/fstab \
+ && printf '9p\n9pnet_virtio\nvirtio_gpu\n' > /etc/modules-load.d/dev.conf \
+ && mkdir -p /etc/systemd/system/getty@tty1.service.d && printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin prova --noclear %%I $TERM\n' > /etc/systemd/system/getty@tty1.service.d/a.conf \
+ && printf 'LANG=it_IT.UTF-8\n' > /etc/default/locale \
+ && printf '[ "$(tty)" = /dev/tty1 ] && [ -z "$WAYLAND_DISPLAY" ] && exec /usr/lib/*/libexec/plasma-dbus-run-session-if-needed startplasma-wayland >/tmp/sessione.log 2>&1\n' > /home/prova/.bash_profile \
+ && chown -R prova: /home/prova && systemctl enable ssh NetworkManager && (systemctl disable systemd-networkd-wait-online NetworkManager-wait-online || true)

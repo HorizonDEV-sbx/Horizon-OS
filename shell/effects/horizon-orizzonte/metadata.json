@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [{ "Name": "Horizon" }],
+        "Category": "Appearance",
+        "Description": "Le finestre sorgono dall'orizzonte e, ridotte, tramontano dietro la linea",
+        "EnabledByDefault": false,
+        "Id": "horizon-orizzonte",
+        "License": "GPL",
+        "Name": "Orizzonte",
+        "Name[it]": "Orizzonte"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "minimize",
+    "X-Plasma-API": "javascript"
+}
