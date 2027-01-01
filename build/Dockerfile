@@ -18,6 +18,7 @@ RUN sed -i 's/^Components: main$/Components: main restricted universe multiverse
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       g++ cmake make extra-cmake-modules qt6-base-dev qt6-declarative-dev libkf6kcmutils-dev libkf6coreaddons-dev libkf6i18n-dev \
+      ninja-build libkf6windowsystem-dev libkf6service-dev libkf6kio-dev libkf6globalaccel-dev \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

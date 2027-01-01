@@ -26,6 +26,9 @@ breeze
 breeze-gtk-theme
 kde-config-gtk-style
 plasma-widgets-addons
+# horizon-shell (2.0): superfici fisse di Wayland per barra, dock e sfondo; forme disegnate
+qml6-module-org-kde-layershell
+qml6-module-qtquick-shapes
 
 # Audio
 pipewire

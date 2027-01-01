@@ -76,7 +76,7 @@ def bootstrap(r, e):
     res["scan_before"] = r.sh("horizon-update scan 2>&1 | tail -3; true")
     # Come sul PC di prova reale: il passo della barra della 0.2.1 risulta già fatto ma la barra è vecchia
     r.sh("mkdir -p ~/.local/state/horizon && touch ~/.local/state/horizon/migrated-0.2.1-panel; "
-         "for i in $(seq 1 300); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; echo ok", 400)
+         "for i in $(seq 1 300); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; echo ok", 400)
     time.sleep(30)
     # ...e la barra attaccata al bordo (non sospesa), come nelle installazioni più vecchie
     # (chi ha già fatto il passo della 0.2.3 l'ha già sospesa: da lì in poi è una scelta dell'utente e non si tocca)
@@ -96,7 +96,7 @@ def bootstrap(r, e):
                               "/usr/lib/horizon/user-migrate; tail -4 ~/.local/state/horizon/migrate.log; "
                               "kreadconfig6 --file plasmarc --group Theme --key name; "
                               "grep -c start-button.svg ~/.config/plasma-org.kde.plasma.desktop-appletsrc; true", 300)
-    r.sh("for i in $(seq 1 120); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; echo ok", 200)
+    r.sh("for i in $(seq 1 120); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; echo ok", 200)
     time.sleep(40)
     r.shot("subito-dopo-aggiornamento")
     res["apply_output"] = out
@@ -124,7 +124,7 @@ def verify(r, e):
            "kwin": r.sh("grep -E 'library|theme|Buttons' /etc/xdg/kwinrc | tr '\\n' ' '"),
            "scan": r.sh("horizon-update scan"),
            "dpkg_audit": r.sh("sudo dpkg --audit; echo rc=$?")}
-    up = r.sh("for i in $(seq 1 600); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; echo ok", 900)
+    up = r.sh("for i in $(seq 1 600); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; echo ok", 900)
     time.sleep(60)
     res["migrated"] = r.sh("ls ~/.local/state/horizon/ 2>/dev/null | tr '\\n' ' '; true")
     res["plasma_theme"] = r.sh("kreadconfig6 --file plasmarc --group Theme --key name; true")

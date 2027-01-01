@@ -45,3 +45,8 @@ etc/udev/rules.d/61-horizon-softlock.rules
 usr/share/polkit-1/rules.d/40-horizon-softlock.rules
 etc/grub.d/31_horizon-bios
 usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_horizon_*.so
+usr/lib/x86_64-linux-gnu/qt6/qml/org/horizon
+usr/share/kwin-wayland/effects/horizon-orizzonte
+usr/share/plasma/shells/org.horizon.desktop
+usr/lib/systemd/user/plasma-plasmashell.service.d/horizon.conf
+etc/xdg/plasmashellrc

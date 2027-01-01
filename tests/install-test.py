@@ -242,7 +242,7 @@ def phase_verify(mode, fw, r, e):
     res["menu_names"] = r.sh("grep -h '^Name=' /usr/local/share/applications/*.desktop | tr '\\n' ' '")
     res["rebooted_by_installer"] = getattr(r, "rebooted", None)
     # RAM a riposo sul sistema installato (autologin attivato solo in autotest): 120 s dopo l'avvio di Plasma
-    up = r.sh("for i in $(seq 1 600); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; pgrep -x plasmashell >/dev/null && echo up || echo down", 900)
+    up = r.sh("for i in $(seq 1 600); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; pgrep -x 'plasmashell|horizon-shell' >/dev/null && echo up || echo down", 900)
     res["plasma"] = up
     if up.endswith("up"):
         time.sleep(120)

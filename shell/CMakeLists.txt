@@ -14,10 +14,9 @@ find_package(KF6WindowSystem REQUIRED)
 find_package(KF6Service REQUIRED)
 find_package(KF6KIO REQUIRED)
 find_package(KF6GlobalAccel REQUIRED)
-find_package(LayerShellQt REQUIRED)
 add_executable(horizon-shell src/main.cpp src/conf.cpp src/landscape.cpp src/desk.cpp src/osd.cpp src/tray.cpp)
 target_compile_options(horizon-shell PRIVATE -Wall -Wextra)
-target_link_libraries(horizon-shell Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus KF6::WindowSystem KF6::Service KF6::KIOGui KF6::GlobalAccel LayerShellQt::Interface)
+target_link_libraries(horizon-shell Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus KF6::WindowSystem KF6::Service KF6::KIOGui KF6::GlobalAccel)
 install(TARGETS horizon-shell DESTINATION bin)
 
 # Paesaggio per la schermata di blocco

@@ -9,3 +9,7 @@ widgetStyle=Breeze
 
 [Icons]
 Theme=breeze-dark
+
+# Lo sfondo lo disegna il desktop di Horizon: la pagina "Sfondo" di KDE non avrebbe effetto
+[KDE Control Module Restrictions]
+kcm_wallpaper=false

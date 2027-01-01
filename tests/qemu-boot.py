@@ -218,8 +218,8 @@ def main():
 
         if a.desktop:
             ser.mark()
-            ser.send("for i in $(seq 1 600); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; "
-                     "echo PLASMA=$(pgrep -x plasmashell >/dev/null && echo up || echo down)@$i\r", delay=0.01)
+            ser.send("for i in $(seq 1 600); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; "
+                     "echo PLASMA=$(pgrep -x 'plasmashell|horizon-shell' >/dev/null && echo up || echo down)@$i\r", delay=0.01)
             m = ser.expect(r"PLASMA=(up|down)@(\d+)", 1200)
             results["plasma"] = f"{m.group(1)} dopo {m.group(2)}s dal login seriale"
             print(f"[test] plasmashell {m.group(1)} ({el()}); riposo {a.settle}s", flush=True)

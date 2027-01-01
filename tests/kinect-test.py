@@ -62,7 +62,7 @@ def main():
     it.start(NAME, boot="disk", keep_vars=True, disk_file=a.disk)
     r.login(e["TEST_USER"], e["TEST_PASSWORD"])
     res = {}
-    r.sh("for i in $(seq 1 300); do pgrep -x plasmashell >/dev/null && break; sleep 1; done; echo ok", 400)
+    r.sh("for i in $(seq 1 300); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; echo ok", 400)
     time.sleep(40)
     res["version"] = r.sh("grep PRETTY /etc/os-release")
     res["krfb"] = r.sh("dpkg-query -W -f='${Version}' krfb 2>&1; command -v krfb-virtualmonitor horizon-kinect")

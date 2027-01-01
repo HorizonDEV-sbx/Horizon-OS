@@ -61,10 +61,17 @@ for n in softlock uninstall; do
 done
 cmake -S "$AP/settings" -B "$WORK/settings-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF >/dev/null
 cmake --build "$WORK/settings-build" -j"$(nproc)" 2>&1 | tail -5
+# Desktop 2.0 (shell/): programma, pannelli, effetto delle finestre, schermata di blocco
+cmake -S "$SRC/shell" -B "$WORK/shell-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr >/dev/null
+cmake --build "$WORK/shell-build" -j4 2>&1 | grep -E "error|warning:|Built" || true
+[[ -x $WORK/shell-build/horizon-shell ]] || die "horizon-shell non compilato"
+DESTDIR=$CHROOT cmake --install "$WORK/shell-build" --strip >/dev/null
+"$SRC/shell/system/installa.sh" "$SRC/shell" "$CHROOT"
+[[ -f $CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/org/horizon/sky/libhorizonsky.so ]] || die "manca il modulo org.horizon.sky"
 rm -f "$CHROOT/usr/share/applications/org.horizon.softlock.desktop" "$CHROOT/usr/share/applications/org.horizon.uninstall.desktop" \
       "$CHROOT/usr/share/plasma/systemsettings/externalmodules/horizon-softlock-settings.desktop"
 KCMS=$CHROOT/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings
-for n in softlock uninstall; do
+for n in softlock uninstall desktop; do
   so=$(find "$WORK/settings-build" -name "kcm_horizon_$n.so" | head -1)
   [[ -n $so ]] || die "manca la scheda kcm_horizon_$n"
   install -m644 "$so" "$KCMS/"; strip "$KCMS/kcm_horizon_$n.so"
