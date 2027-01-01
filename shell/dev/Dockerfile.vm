@@ -2,7 +2,7 @@
 FROM horizon-shell-dev
 RUN apt-get update && apt-get install -y --no-install-recommends linux-image-virtual initramfs-tools systemd-sysv udev libpam-systemd kbd \
   openssh-server network-manager upower power-profiles-daemon pipewire wireplumber pipewire-pulse pulseaudio-utils polkitd iproute2 e2fsprogs \
-  bluez kwin-addons libnotify-bin plasma-session-wayland language-pack-kde-it language-pack-it wtype dbus-user-session rsync
+  bluez kwin-addons libkf6kcmutils-dev libnotify-bin plasma-session-wayland language-pack-kde-it language-pack-it wtype dbus-user-session rsync
 RUN useradd -m -s /bin/bash -G video,render,input,sudo prova && passwd -d prova && passwd -d root \
  && mkdir -p /root/.ssh /home/prova/.ssh /src && printf 'PermitEmptyPasswords no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/dev.conf \
  && printf '/dev/vda / ext4 defaults 0 1\nsrc /src 9p trans=virtio,version=9p2000.L,ro,nofail 0 0\n' > /etc/fstab \

@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Name": "Desktop di Horizon",
+        "Description": "Animazioni, colore, trasparenza e ora del paesaggio",
+        "Icon": "horizon-logo"
+    },
+    "X-KDE-Keywords": "desktop,animazioni,trasparenza,vetro,colore,tema,sfondo,paesaggio,sole,dock,barra,horizon",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 1
+}

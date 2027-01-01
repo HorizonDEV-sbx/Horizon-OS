@@ -13,3 +13,4 @@ find_package(KF6 REQUIRED COMPONENTS CoreAddons KCMUtils)
 
 add_subdirectory(softlock)
 add_subdirectory(uninstall)
+add_subdirectory(desktop)
