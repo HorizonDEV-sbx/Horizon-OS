@@ -5,6 +5,8 @@ import org.kde.bluezqt as BluezQt
 import org.kde.notificationmanager as Notif
 import org.kde.plasma.networkmanagement as NM
 import org.kde.plasma.private.brightnesscontrolplugin as Bright
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.private.mpris as Mpris
 import org.kde.plasma.private.volume as Vol
 import org.horizon.shell
 
@@ -45,6 +47,9 @@ Pane {
     readonly property var sink: Vol.PreferredDevice.sink
     Bright.ScreenBrightnessControl { id: lum; isSilent: true }
 
+    Mpris.Mpris2Model { id: players }
+    readonly property var player: players.currentPlayer
+
     Column {
         id: main
         visible: p.page === ""
@@ -70,6 +75,26 @@ Pane {
             Tile {
                 width: (parent.width - 8) / 2; title: qsTr("Risparmio energia"); enabled: Desk.hasPowerProfiles; on: Desk.powerSaver; path: "M3 8h15v9H3zM21 11v3M7 12.500h4"
                 onToggled: Desk.powerSaver = !on
+            }
+        }
+        Rectangle {
+            visible: p.player !== null && p.player !== undefined && p.player.track !== ""
+            width: parent.width; height: 64; radius: 16; color: Theme.card
+            Rectangle {
+                x: 10; y: 10; width: 44; height: 44; radius: 10; color: Theme.solid; clip: true
+                Glyph { anchors.centerIn: parent; path: "M9 17V6l9-2v11M6.500 17a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M13.500 15a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0" }
+                Image { anchors.fill: parent; source: p.player ? p.player.artUrl : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(88, 88) }
+            }
+            Column {
+                x: 64; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 64 - 112
+                Txt { width: parent.width; text: p.player ? p.player.track : ""; font.weight: Font.DemiBold }
+                Txt { width: parent.width; text: p.player ? p.player.artist : ""; color: Theme.sub; font.pixelSize: 12; visible: text !== "" }
+            }
+            Row {
+                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                Press { width: 34; height: 34; name: qsTr("Indietro"); onClicked: p.player.Previous(); Glyph { anchors.centerIn: parent; path: "M18 6v12l-9-6zM6 6v12" } }
+                Press { width: 34; height: 34; name: qsTr("Riproduci o metti in pausa"); onClicked: p.player.PlayPause(); Glyph { anchors.centerIn: parent; path: p.player && p.player.playbackStatus === Mpris.PlaybackStatus.Playing ? "M8 5v14M16 5v14" : "M8 5l11 7-11 7z" } }
+                Press { width: 34; height: 34; name: qsTr("Avanti"); onClicked: p.player.Next(); Glyph { anchors.centerIn: parent; path: "M6 6v12l9-6zM18 6v12" } }
             }
         }
         Slide {

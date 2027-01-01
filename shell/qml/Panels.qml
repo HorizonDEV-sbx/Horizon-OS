@@ -12,7 +12,7 @@ Window {
     required property var shell
     readonly property string open: shell.open
     property var target: null              // app del menu del dock
-    readonly property var panes: [launcher, control, calendar, menu, dockmenu]
+    readonly property var panes: [launcher, control, calendar, menu, dockmenu, traymenu]
     readonly property bool any: open !== "" || panes.some(p => p.busy)
     color: "transparent"
     visible: any
@@ -122,6 +122,43 @@ Window {
             MenuRow { text: qsTr("Blocca lo schermo"); onClicked: { w.close(); Desk.lock() } }
             MenuRow { text: qsTr("Sospendi"); visible: session.canSuspend; onClicked: { w.close(); session.suspend() } }
             MenuRow { text: qsTr("Spegni, riavvia o esci"); onClicked: { w.close(); Desk.logoutPrompt() } }
+        }
+    }
+
+    // ---------- menu delle app in background ----------
+    property real trayAt: 0
+    Connections {
+        target: Tray
+        enabled: w.shell.primary
+        function onMenuReady(id, entries) { traymenu.app = id; traymenu.entries = entries; w.shell.open = "tray" }
+    }
+    Pane {
+        id: traymenu
+        property string app
+        property var entries: []
+        shown: w.open === "tray"
+        width: 270; height: Math.min(tcol.height + 16, w.height - 16); clip: true
+        x: Math.max(8, Math.min(w.width - width - 8, w.trayAt - width / 2)); y: 8
+        Flickable {
+            anchors.fill: parent; anchors.margins: 8; contentHeight: tcol.height; clip: true
+            Column {
+                id: tcol
+                width: parent.width
+                Repeater {
+                    model: traymenu.entries
+                    Item {
+                        id: te
+                        required property var modelData
+                        width: tcol.width; height: modelData.separator ? 9 : 36
+                        Rectangle { visible: te.modelData.separator; x: 10; y: 4; width: parent.width - 20; height: 1; color: Theme.edge }
+                        MenuRow {
+                            visible: !te.modelData.separator; enabled: te.modelData.enabled; height: 36; opacity: enabled ? 1 : .6
+                            text: "   ".repeat(te.modelData.depth) + (te.modelData.checked ? "✓ " : "") + te.modelData.text
+                            onClicked: { w.close(); Tray.choose(traymenu.app, te.modelData.id) }
+                        }
+                    }
+                }
+            }
         }
     }
 

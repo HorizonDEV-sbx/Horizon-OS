@@ -10,4 +10,10 @@ cp -r "$S/effects/horizon-orizzonte" "$R/usr/share/kwin-wayland/effects/"
 install -m644 "$S"/icons/*.svg "$R/usr/share/icons/hicolor/scalable/apps/"
 install -m644 "$S/system/org.horizon.shell.desktop" "$R/usr/share/applications/"
 install -m644 "$S/system/plasma-plasmashell.conf" "$R/usr/lib/systemd/user/plasma-plasmashell.service.d/horizon.conf"
-find "$R/usr/share/horizon/shell" "$R/usr/share/kwin-wayland/effects/horizon-orizzonte" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
+rm -rf -- "$R/usr/share/plasma/shells/org.horizon.desktop"
+install -d "$R/usr/share/plasma/shells"
+cp -r "$S/lockscreen" "$R/usr/share/plasma/shells/org.horizon.desktop"
+install -d "$R/etc/xdg"
+# La schermata di blocco cerca qui il suo pacchetto
+printf '[Shell]\nShellPackage=org.horizon.desktop\n' > "$R/etc/xdg/plasmashellrc"
+find "$R/usr/share/horizon/shell" "$R/usr/share/kwin-wayland/effects/horizon-orizzonte" "$R/usr/share/plasma/shells/org.horizon.desktop" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +

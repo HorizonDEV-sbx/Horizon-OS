@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Authors": [{ "Name": "Horizon" }],
+        "Category": "",
+        "Description": "Schermata di blocco di Horizon OS",
+        "Id": "org.horizon.desktop",
+        "License": "GPL",
+        "Name": "Horizon"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-FallbackPackage": "org.kde.plasma.desktop"
+}

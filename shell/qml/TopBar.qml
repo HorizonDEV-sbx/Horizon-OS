@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.kde.layershell as LayerShell
 import org.kde.taskmanager as TaskManager
 import org.kde.plasma.private.battery as Battery
@@ -50,6 +51,21 @@ Window {
             Txt { id: lbl; anchors.centerIn: parent; text: qsTr("Panoramica") }
         }
         Item { Layout.fillWidth: true }
+        Repeater {
+            model: Tray.items
+            Press {
+                id: ti
+                required property var modelData
+                visible: !modelData.hidden
+                implicitWidth: 30; implicitHeight: 28; name: modelData.title
+                function at() { return mapToItem(null, width / 2, 0).x }
+                function menu() { w.shell.panels.trayAt = at(); Tray.openMenu(modelData.id) }
+                onClicked: modelData.menuOnly ? menu() : Tray.activate(modelData.id, at(), Theme.barHeight)
+                MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton | Qt.MiddleButton; onClicked: e => e.button === Qt.RightButton ? ti.menu() : Tray.secondary(ti.modelData.id, ti.at(), Theme.barHeight) }
+                Kirigami.Icon { anchors.centerIn: parent; width: 18; height: 18; source: ti.modelData.icon }
+                Rectangle { visible: ti.modelData.attention; width: 7; height: 7; radius: 4; color: Theme.sun; x: 21; y: 3 }
+            }
+        }
         Press {
             implicitWidth: st.implicitWidth + 20; implicitHeight: 28; name: qsTr("Centro di controllo"); on: w.shell.open === "control"
             onClicked: w.shell.toggle("control")

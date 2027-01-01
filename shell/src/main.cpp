@@ -2,6 +2,7 @@
 #include "desk.h"
 #include "landscape.h"
 #include "osd.h"
+#include "tray.h"
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QGuiApplication>
@@ -22,6 +23,7 @@ int main(int argc, char **argv)
     Conf conf;
     Desk desk;
     Osd osd;
+    Tray tray;
     ShellService service;
     QObject::connect(&service, &ShellService::launcherRequested, &desk, &Desk::launcherRequested);
     auto bus = QDBusConnection::sessionBus();
@@ -32,6 +34,7 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("org.horizon.shell", 1, 0, "Conf", &conf);
     qmlRegisterSingletonInstance("org.horizon.shell", 1, 0, "Desk", &desk);
     qmlRegisterSingletonInstance("org.horizon.shell", 1, 0, "Osd", &osd);
+    qmlRegisterSingletonInstance("org.horizon.shell", 1, 0, "Tray", &tray);
     qmlRegisterType<Landscape>("org.horizon.shell", 1, 0, "Landscape");
 
     // Anche gli effetti di KWin seguono il livello scelto

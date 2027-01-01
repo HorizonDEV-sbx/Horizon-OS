@@ -18,7 +18,7 @@ crea)
     printf "horizon-dev\n" > /m/etc/hostname; printf "127.0.0.1 localhost horizon-dev\n" > /m/etc/hosts; rm -f /m/usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf /m/etc/resolv.conf /m/.dockerenv; umount /m'
   ;;
 avvia)
-  qemu-system-aarch64 -M virt -bios "$(brew --prefix)/share/qemu/edk2-aarch64-code.fd" -accel hvf -cpu host -smp 6 -m 4096 -kernel "$V/vmlinuz" -initrd "$V/initrd" -append "root=/dev/vda rw console=ttyAMA0 quiet" \
+  qemu-system-aarch64 -M virt -bios "$(brew --prefix)/share/qemu/edk2-aarch64-code.fd" -accel hvf -cpu host -smp 6 -m 6144 -kernel "$V/vmlinuz" -initrd "$V/initrd" -append "root=/dev/vda rw console=ttyAMA0 quiet" \
     -drive file="$V/disk.img",if=virtio,format=raw,cache=unsafe -device virtio-gpu-pci,xres=${W:-1440},yres=${H:-900} -device qemu-xhci -device usb-tablet -device usb-kbd \
     -audiodev none,id=a -device intel-hda -device hda-duplex,audiodev=a -netdev user,id=n,hostfwd=tcp:127.0.0.1:2299-:22 -device virtio-net-pci,netdev=n \
     -fsdev local,id=s,path="$D",security_model=none,readonly=on -device virtio-9p-pci,fsdev=s,mount_tag=src \
@@ -28,7 +28,7 @@ ferma) "${S[@]}" root@127.0.0.1 poweroff || kill "$(cat "$V/pid")" ;;
 ssh) shift; "${S[@]}" root@127.0.0.1 "$@" ;;
 u) shift; "${S[@]}" prova@127.0.0.1 "export XDG_RUNTIME_DIR=/run/user/\$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$(id -u)/bus WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland LANG=it_IT.UTF-8; $*" ;;
 aggiorna) "$0" ssh 'set -e; cmake -G Ninja -S /src -B /root/b -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr >/tmp/c.log 2>&1 || { tail -20 /tmp/c.log; exit 1; }
-    cmake --build /root/b 2>&1 | grep -E "error|warning:|FAILED" || true; cmake --install /root/b >/dev/null; /src/system/installa.sh /src /' ;;
+    cmake --build /root/b -j3 2>&1 | grep -E "error|warning:|FAILED" || true; cmake --install /root/b >/dev/null; /src/system/installa.sh /src /' ;;
 config)   # preferenze come le avrà Horizon OS, poi sessione nuova
   "$0" u 'printf "[Plugins]\nhorizon-orizzonteEnabled=true\nsquashEnabled=false\nscaleEnabled=false\nblurEnabled=true\n[Effect-blur]\nBlurStrength=5\nNoiseStrength=0\n" > ~/.config/kwinrc
     printf "[General]\nColorScheme=BreezeDark\n[Icons]\nTheme=breeze-dark\n" > ~/.config/kdeglobals; printf "[KSplash]\nTheme=None\nEngine=none\n" > ~/.config/ksplashrc'
