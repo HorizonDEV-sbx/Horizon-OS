@@ -74,18 +74,8 @@ def bootstrap(r, e):
     r.shot("prima")
     t0 = time.time()
     res["scan_before"] = r.sh("horizon-update scan 2>&1 | tail -3; true")
-    # Come sul PC di prova reale: il passo della barra della 0.2.1 risulta già fatto ma la barra è vecchia
-    r.sh("mkdir -p ~/.local/state/horizon && touch ~/.local/state/horizon/migrated-0.2.1-panel; "
-         "for i in $(seq 1 300); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; echo ok", 400)
-    time.sleep(30)
-    # ...e la barra attaccata al bordo (non sospesa), come nelle installazioni più vecchie
-    # (chi ha già fatto il passo della 0.2.3 l'ha già sospesa: da lì in poi è una scelta dell'utente e non si tocca)
-    r.sh("test -e ~/.local/state/horizon/migrated-0.2.3-panel || { touch ~/.local/state/horizon/migrated-0.2.2-panel; "
-         "export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; "
-         "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
-         "'panels().forEach(function (p) { p.floating = false; })'; }; echo ok", 60)
-    time.sleep(10)
-    r.shot("barra-non-sospesa")
+    r.sh("for i in $(seq 1 300); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; "
+         "echo 'file di prima' > ~/prova-aggiornamento.txt", 400)
     out = r.sh(f"if command -v horizon-update >/dev/null; then sudo horizon-update apply ~/Aggiornamenti/{iso}; "
                f"else sudo mkdir -p /mnt/upd && sudo mount -o loop,ro ~/Aggiornamenti/{iso} /mnt/upd && "
                f"sudo /mnt/upd/tools/horizon-update apply ~/Aggiornamenti/{iso} --trust-iso-key; sudo umount /mnt/upd; fi "
@@ -94,8 +84,7 @@ def bootstrap(r, e):
     # Quello che fa l'app Aggiornamenti a fine installazione: user-migrate nella sessione, senza riavviare
     res["migrate_now"] = r.sh("export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; "
                               "/usr/lib/horizon/user-migrate; tail -4 ~/.local/state/horizon/migrate.log; "
-                              "kreadconfig6 --file plasmarc --group Theme --key name; "
-                              "grep -c start-button.svg ~/.config/plasma-org.kde.plasma.desktop-appletsrc; true", 300)
+                              "true", 300)
     r.sh("for i in $(seq 1 120); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; echo ok", 200)
     time.sleep(40)
     r.shot("subito-dopo-aggiornamento")
@@ -127,16 +116,16 @@ def verify(r, e):
     up = r.sh("for i in $(seq 1 600); do pgrep -x 'plasmashell|horizon-shell' >/dev/null && break; sleep 1; done; echo ok", 900)
     time.sleep(60)
     res["migrated"] = r.sh("ls ~/.local/state/horizon/ 2>/dev/null | tr '\\n' ' '; true")
-    res["plasma_theme"] = r.sh("kreadconfig6 --file plasmarc --group Theme --key name; true")
-    res["start_icon"] = r.sh("grep -c start-button.svg ~/.config/plasma-org.kde.plasma.desktop-appletsrc; true")
-    res["floating"] = r.sh("grep -c '^floating=1' ~/.config/plasmashellrc; grep -B4 '^floating=' ~/.config/plasmashellrc | tr '\\n' ' '; true")
+    # dalla 2.0 il desktop è horizon-shell: plasmashell non deve più partire
+    res["shell"] = r.sh("pgrep -x horizon-shell >/dev/null && echo si; pgrep -x plasmashell >/dev/null && echo vecchio; true")
+    res["restarts"] = r.sh("systemctl --user show -p NRestarts --value plasma-plasmashell.service")
+    res["files"] = r.sh("cat ~/prova-aggiornamento.txt")
     r.shot("desktop-aggiornato")
     print(json.dumps(res, indent=1, ensure_ascii=False), flush=True)
     json.dump(res, open(os.path.join(r.out, "verify.json"), "w"), indent=1, ensure_ascii=False)
     # dalla 1.0.0 il nome del sistema è "Horizon OS 1 Sunrise": la versione precisa è quella di horizon-os-core
     return res["core"].strip() == VERSION and not res["failed_units"].strip() and "horizon-update-gui" in res["apps"] and up \
-        and res["plasma_theme"].strip() == "horizon" and res["start_icon"].strip() not in ("", "0") \
-        and (res["floating"].split() or ["0"])[0] != "0"
+        and res["shell"].strip() == "si" and res["files"].strip() == "file di prima"
 
 
 def main():
