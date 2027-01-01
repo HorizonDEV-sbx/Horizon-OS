@@ -1,4 +1,4 @@
-# horizon-shell: il desktop di Horizon OS 2.0 (barra, dock, pannelli, sfondo) sopra KWin.
+# horizon-shell: il desktop di Horizon OS 1.2 (barra, dock, pannelli, sfondo) sopra KWin.
 cmake_minimum_required(VERSION 3.22)
 project(horizon-shell VERSION 2.0.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)

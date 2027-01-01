@@ -1,7 +1,7 @@
 # Horizon OS: pagina "Informazioni sul sistema" di Impostazioni
 [General]
 LogoPath=/usr/share/icons/hicolor/256x256/apps/horizon-logo.png
-Name=Horizon OS 2 Anteprima 1
+Name=Horizon OS 1.2 Sunrise
 Website=https://horizondev-sbx.github.io/Horizon-OS/
 Variant=Sviluppato da Horizon
 UseOSReleaseVersion=true
