@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, "/usr/lib/horizon/python")
@@ -22,6 +23,23 @@ sys.path.insert(0, os.path.join(HERE, "..", "common", "python"))
 import hzaccount as hza  # noqa: E402
 
 PHOTO_SIDE = 256
+
+
+def wait_for_desktop_welcome():
+    """Al primo avvio il desktop chiede quanto animarsi: il benvenuto dell'account viene dopo, non sopra."""
+    import configparser
+    path = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "horizonshellrc")
+    if not os.path.exists("/usr/bin/horizon-shell"):
+        return
+    for _ in range(3600):
+        c = configparser.ConfigParser(strict=False)
+        try:
+            c.read(path)
+            if c.get("General", "Benvenuto", fallback="").lower() == "true":
+                return
+        except configparser.Error:
+            pass
+        time.sleep(1)
 
 
 def welcome_needed():
@@ -80,6 +98,8 @@ def main():
     args, _ = ap.parse_known_args()
     if args.welcome and not welcome_needed():
         return 0
+    if args.welcome:
+        wait_for_desktop_welcome()
 
     from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
     from PySide6.QtGui import QGuiApplication, QIcon
