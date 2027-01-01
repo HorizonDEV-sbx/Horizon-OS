@@ -22,18 +22,18 @@ GPU_MESA = (960, 420)
 FOUND = (1163, 411)      # pagina Disco, primo sistema trovato
 
 EXPECT = {  # pacchetti attesi per modalità
-    "essential": ["opera-gx-stable"],
-    "typical": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gamescope", "gpu-viewer", "nvtop", "lutris"],
-    "max": ["opera-gx-stable", "steam-installer", "gamemode", "mangohud", "gpu-viewer", "lact", "corectrl",
+    "essential": [],
+    "typical": ["steam-installer", "gamemode", "mangohud", "gamescope", "gpu-viewer", "nvtop", "lutris"],
+    "max": ["steam-installer", "gamemode", "mangohud", "gpu-viewer", "lact", "corectrl",
             "cpupower-gui", "goverlay", "claude-desktop"],
     "workstation": ["firefox"],
     "lowspec": ["firefox"],          # PC sotto i requisiti minimi (VM con 4 GB): l'installer offre solo Workstation
 }
-NEVER_BY_MODE = {"workstation": ["opera-gx-stable", "steam-installer", "gamemode", "lutris"],
-                 "lowspec": ["opera-gx-stable", "steam-installer", "gamemode", "lutris"]}
+NEVER_BY_MODE = {"workstation": ["steam-installer", "gamemode", "lutris"],
+                 "lowspec": ["steam-installer", "gamemode", "lutris"]}
 INSTALL_TYPE = {"lowspec": "workstation"}
 ALWAYS = ["dolphin", "konsole", "systemsettings", "plasma-systemmonitor", "kdeconnect", "flatpak", "localsend"]
-NEVER = ["calamares", "casper", "snapd"]
+NEVER = ["opera-gx-stable", "calamares", "casper", "snapd"]
 
 
 def env():

@@ -13,6 +13,7 @@ QtObject {
     readonly property TopBar bar: TopBar { screen: s.screen; shell: s }
     readonly property Dock dock: Dock { screen: s.screen; shell: s }
     readonly property Panels panels: Panels { screen: s.screen; shell: s }
+    readonly property Launchpad launchpad: Launchpad { screen: s.screen; shell: s }
     readonly property Loader_ extra: Loader_ { on: s.primary; screen: s.screen }
     readonly property Connections links: Connections {
         target: Desk

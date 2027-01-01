@@ -23,21 +23,33 @@ KCMUtils.SimpleKCM {
         Kirigami.FormLayout {
             Layout.fillWidth: true
 
-            QQC2.ButtonGroup { id: motion }
-            Repeater {
-                model: [
-                    { id: "leggere", name: "Leggere", text: "Movimenti brevi e sfondi pieni: per PC meno recenti e per la batteria" },
-                    { id: "ricche", name: "Ricche", text: "Finestre che sorgono e tramontano, vetro trasparente" },
-                    { id: "spettacolari", name: "Spettacolari", text: "Movimenti ampi e più lenti, con una buona scheda video" }
-                ]
-                ColumnLayout {
-                    required property var modelData
-                    required property int index
-                    Kirigami.FormData.label: index === 0 ? "Animazioni:" : ""
-                    Kirigami.FormData.buddyFor: radio
-                    spacing: 0
-                    QQC2.RadioButton { id: radio; text: modelData.name; QQC2.ButtonGroup.group: motion; checked: Conf.motion === modelData.id; onToggled: Conf.motion = modelData.id }
-                    QQC2.Label { text: modelData.text; Layout.leftMargin: radio.contentItem.leftPadding || Kirigami.Units.gridUnit * 1.5; font: Kirigami.Theme.smallFont; opacity: .75; wrapMode: Text.WordWrap; Layout.maximumWidth: Kirigami.Units.gridUnit * 24; Layout.fillWidth: true }
+            RowLayout {
+                Kirigami.FormData.label: "Animazioni:"
+                Kirigami.FormData.labelAlignment: Qt.AlignTop
+                spacing: Kirigami.Units.largeSpacing
+                Repeater {
+                    model: [
+                        { id: "leggere", name: "Leggere", text: "Le finestre compaiono e basta. Per PC meno recenti e per la batteria" },
+                        { id: "ricche", name: "Ricche", text: "Le finestre sorgono e tramontano. Va bene per quasi tutti" },
+                        { id: "spettacolari", name: "Spettacolari", text: "Movimenti ampi e lenti, con una buona scheda video" }
+                    ]
+                    QQC2.AbstractButton {
+                        id: option
+                        required property var modelData
+                        checkable: true; autoExclusive: true; checked: Conf.motion === modelData.id; text: modelData.name
+                        Layout.alignment: Qt.AlignTop
+                        onClicked: Conf.motion = modelData.id
+                        contentItem: ColumnLayout {
+                            Rectangle {
+                                implicitWidth: 172; implicitHeight: 120; radius: 14; color: "transparent"
+                                border.width: level.checked ? 3 : level.visualFocus || level.hovered ? 2 : 1
+                                border.color: level.checked || level.visualFocus ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+                                MotionPreview { anchors.fill: parent; anchors.margins: 5; radius: 9; level: option.modelData.id; tint: Conf.tint; corner: Kirigami.Theme.backgroundColor }
+                            }
+                            QQC2.Label { Layout.alignment: Qt.AlignHCenter; text: level.text; font.bold: level.checked }
+                            QQC2.Label { Layout.preferredWidth: 172; text: level.modelData.text; font: Kirigami.Theme.smallFont; opacity: .75; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
+                        }
+                    }
                 }
             }
 

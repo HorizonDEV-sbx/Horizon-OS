@@ -169,7 +169,7 @@ sistema ricrea gli utenti e rimette Wi-Fi, nome del PC e Flatpak.
 
 | Tipo | Contenuto |
 |---|---|
-| Essential | driver grafici, Opera GX (browser predefinito, repo ufficiale Opera) |
+| Essential | driver grafici, Horizon Browser (predefinito) |
 | Tipica | Essential + Steam, GameMode, MangoHud, Gamescope, GPU-Viewer, nvtop, Lutris, ProtonUp-Qt (Flatpak) |
 | MAX | Tipica + LACT (GPU), CoreCtrl, cpupower-gui, GOverlay, Claude Desktop (repo ufficiale), Heroic, Bottles |
 | **Workstation** | Horizon Workstation: driver generici open source (anche con GPU NVIDIA), Firefox (repo ufficiale Mozilla, browser predefinito), tema blu `#68b2f7` con il suo sfondo, nessun software per il gaming |
@@ -180,7 +180,7 @@ del tema una versione blu (`build/variant.py`: tinte azzurre → blu, `#1593bf` 
 L'installer la applica e la ricorda in `/etc/horizon/variant`; ogni aggiornamento la riapplica. Il nome
 del sistema diventa "Horizon Workstation" (`VARIANT_ID=workstation` in os-release).
 
-- **Serve Internet**: Opera GX, Firefox, Steam, NVIDIA, LACT e Claude Desktop vengono scaricati dai repository
+- **Serve Internet**: Firefox, Steam, NVIDIA, LACT e Claude Desktop vengono scaricati dai repository
   ufficiali durante l'installazione (non vengono ridistribuiti nella ISO). I Flatpak si installano al
   primo avvio con rete (`horizon-firstboot.service`).
 - **Driver**: il selettore propone NVIDIA se rileva una GPU `10de`, altrimenti Mesa. NVIDIA usa
@@ -279,5 +279,5 @@ Stato attuale degli asset: `wallpaper.jpg` definitivo (2000×1125), logo e icona
 ## Licenza
 
 Horizon OS è software libero, distribuito con licenza [GNU GPL versione 3](LICENSE).
-I pacchetti di Ubuntu, KDE e i programmi di terze parti (Steam, Opera GX, driver NVIDIA, Claude Desktop…)
+I pacchetti di Ubuntu, KDE e i programmi di terze parti (Steam, driver NVIDIA, Claude Desktop…)
 mantengono le licenze dei rispettivi autori.

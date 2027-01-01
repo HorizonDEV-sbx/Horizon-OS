@@ -1,2 +1,3 @@
 module org.horizon.sky
 plugin horizonsky
+MotionPreview 1.0 MotionPreview.qml

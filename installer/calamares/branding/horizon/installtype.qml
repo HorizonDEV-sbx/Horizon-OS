@@ -59,10 +59,10 @@ Rectangle {
                 readonly property var allCards: [
                     { id: "essential", title: qsTr("Essential"), badge: "",
                       subtitle: qsTr("Il minimo indispensabile, per chi vuole scegliere tutto da sé."),
-                      features: [ qsTr("Driver grafici"), qsTr("Opera GX (browser predefinito)") ] },
+                      features: [ qsTr("Driver grafici"), qsTr("Horizon Browser (predefinito)") ] },
                     { id: "typical", title: qsTr("Tipica"), badge: qsTr("Consigliata"),
                       subtitle: qsTr("Pronto per giocare appena acceso."),
-                      features: [ qsTr("Driver grafici"), qsTr("Opera GX (browser predefinito)"), qsTr("Steam"),
+                      features: [ qsTr("Driver grafici"), qsTr("Horizon Browser (predefinito)"), qsTr("Steam"),
                                   qsTr("GPU-Viewer e nvtop (informazioni e monitor GPU)"),
                                   qsTr("GameMode, MangoHud, Gamescope"), qsTr("Lutris, ProtonUp-Qt") ] },
                     { id: "max", title: qsTr("MAX"), badge: "",
@@ -101,8 +101,8 @@ Rectangle {
             text: page.lowspec
                   ? qsTr("Serve una connessione a Internet: Firefox e gli altri programmi vengono scaricati dai repository " +
                          "ufficiali durante l'installazione.")
-                  : qsTr("Serve una connessione a Internet: Opera GX, Firefox, Steam, i driver NVIDIA e gli altri programmi " +
-                       "vengono scaricati dai repository ufficiali durante l'installazione. Steam, Opera GX, " +
+                  : qsTr("Serve una connessione a Internet: Firefox, Steam, i driver NVIDIA e gli altri programmi " +
+                       "vengono scaricati dai repository ufficiali durante l'installazione. Steam, " +
                        "NVIDIA e Claude Desktop sono software proprietario con licenze dei rispettivi produttori, " +
                        "che si accettano al primo utilizzo.")
         }

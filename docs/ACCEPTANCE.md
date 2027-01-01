@@ -51,5 +51,5 @@ Legenda: ✅ verificato · 🟡 verificato solo in VM (QEMU TCG, Mac Apple Silic
 
 - Logo e icona Start sono **placeholder** (`branding/assets/PLACEHOLDER-*.svg`).
 - Identificativi DMI dei PC Neo non forniti: rilevamento per euristica (docs/NEO.md).
-- L'installazione richiede Internet (Opera GX, Steam, NVIDIA, LACT e Claude Desktop non vengono
+- L'installazione richiede Internet (Steam, NVIDIA, LACT e Claude Desktop non vengono
   ridistribuiti nella ISO).

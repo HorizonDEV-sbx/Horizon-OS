@@ -11,6 +11,12 @@ set_default_browser() {  # pacchetto
   local pkg=$1 desktop bin
   desktop=$(inroot dpkg -L "$pkg" | grep -E '^/usr/share/applications/.*\.desktop$' | head -1 | xargs -r basename)
   [[ -n $desktop ]] || return 0
+  bin=$(inroot dpkg -L "$pkg" | grep -E '^/usr/bin/' | head -1)
+  set_default_browser_file "$desktop" "$bin"
+}
+
+set_default_browser_file() {  # file .desktop, programma
+  local desktop=$1 bin=$2
   log "browser predefinito: $desktop"
   mkdir -p "$ROOT/etc/xdg"
   cat > "$ROOT/etc/xdg/mimeapps.list" <<MIME
@@ -20,7 +26,6 @@ x-scheme-handler/https=$desktop
 text/html=$desktop
 application/xhtml+xml=$desktop
 MIME
-  bin=$(inroot dpkg -L "$pkg" | grep -E '^/usr/bin/' | head -1)
   [[ -n $bin ]] && inroot update-alternatives --set x-www-browser "$bin" 2>/dev/null || true
   echo "$desktop" > "$ROOT/etc/horizon-browser"
 }
@@ -37,17 +42,8 @@ if [[ $MODE == workstation ]]; then
   apt_install firefox firefox-l10n-it || die "installazione di Firefox fallita"
   set_default_browser firefox
 else
-  # --- Opera GX: repository ufficiale Opera, browser predefinito ---
-  fetch "$OPERA_KEY_URL" /tmp/opera.key
-  gpg --dearmor < /tmp/opera.key > "$ROOT/usr/share/keyrings/opera-archive.gpg"
-  echo "$OPERA_REPO" > "$ROOT/etc/apt/sources.list.d/opera-stable.list"
-  echo "opera-gx-stable opera-gx-stable/add-deb-source boolean false" | inroot debconf-set-selections
-  apt_retry update
-  apt_install opera-gx-stable || die "installazione di Opera GX fallita"
-  # Il pacchetto Opera può aggiungere il proprio file del repository: ne teniamo uno solo
-  mapfile -t opera_lists < <(grep -l "deb.opera.com" "$ROOT"/etc/apt/sources.list.d/*.list 2>/dev/null || true)
-  if (( ${#opera_lists[@]} > 1 )); then rm -f "$ROOT/etc/apt/sources.list.d/opera-stable.list"; fi
-  set_default_browser opera-gx-stable
+  # --- Horizon Browser: fa già parte del sistema (horizon-os-core), va solo reso predefinito ---
+  set_default_browser_file org.horizon.browser.desktop /usr/bin/horizon-browser
 fi
 
 flatpaks=()

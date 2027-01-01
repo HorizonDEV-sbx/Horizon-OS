@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic as C
-import org.kde.kirigami as Kirigami
 import org.kde.layershell as LayerShell
 import org.kde.taskmanager as TaskManager
 import org.kde.plasma.private.sessions as Sessions
@@ -10,9 +8,9 @@ import org.horizon.shell
 Window {
     id: w
     required property var shell
-    readonly property string open: shell.open
+    readonly property string open: shell.open === "launcher" ? "" : shell.open     // le app hanno la loro finestra (Launchpad)
     property var target: null              // app del menu del dock
-    readonly property var panes: [launcher, control, calendar, menu, dockmenu, traymenu]
+    readonly property var panes: [control, calendar, menu, dockmenu, traymenu]
     readonly property bool any: open !== "" || panes.some(p => p.busy)
     color: "transparent"
     visible: any
@@ -27,7 +25,6 @@ Window {
     onRectsChanged: Desk.blur(w, Theme.glass ? rects : [], Theme.radius)
     onVisibleChanged: if (visible) Desk.blur(w, Theme.glass ? rects : [], Theme.radius)
     onOpenChanged: {
-        if (open === "launcher") { search.text = ""; search.forceActiveFocus(); grid.intro(); }
         if (open === "control") Desk.readPowerSaver();
     }
     function dockMenu(index, x) { target = index; dockmenu.at = x; shell.open = shell.open === "dock" ? "" : "dock" }
@@ -35,70 +32,6 @@ Window {
 
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: w.close() }
     Shortcut { sequence: "Escape"; onActivated: w.close() }
-
-    // ---------- tutte le app ----------
-    Pane {
-        id: launcher
-        shown: w.open === "launcher"
-        width: Math.min(700, w.width - 24); height: Math.min(470, w.height - 16)
-        x: (w.width - width) / 2; y: w.height - height - 8; from: height * .7
-        property var apps: Desk.apps(search.text)
-        Connections { target: Desk; function onAppsChanged() { launcher.apps = Qt.binding(() => Desk.apps(search.text)) } }
-        C.TextField {
-            id: search
-            x: 18; y: 18; width: parent.width - 36; height: 44; leftPadding: 16
-            color: Theme.ink; placeholderText: qsTr("Cerca un'app"); placeholderTextColor: Theme.sub
-            font.family: Theme.font; font.pixelSize: 15
-            selectionColor: Theme.accent; selectedTextColor: Theme.accentInk
-            background: Rectangle { radius: 14; color: Theme.card; border.width: 1; border.color: search.activeFocus ? Theme.accent : Theme.edge }
-            Keys.onReturnPressed: grid.start(grid.currentIndex)
-            Keys.onEnterPressed: grid.start(grid.currentIndex)
-            Keys.onDownPressed: grid.moveCurrentIndexDown()
-            Keys.onUpPressed: grid.moveCurrentIndexUp()
-            Keys.onTabPressed: grid.moveCurrentIndexRight()
-            Keys.onBacktabPressed: grid.moveCurrentIndexLeft()
-            onTextChanged: grid.currentIndex = 0
-        }
-        GridView {
-            id: grid
-            anchors { fill: parent; margins: 14; topMargin: 76 }
-            clip: true
-            readonly property int cols: Math.floor(width / 108)
-            cellWidth: width / cols; cellHeight: 104
-            model: launcher.apps
-            property int wave: 0
-            function intro() { positionViewAtBeginning(); if (!Theme.calm) wave++ }
-            function start(i) { const a = launcher.apps[i]; if (a) { Desk.launch(a.id); w.close(); } }
-            C.ScrollBar.vertical: C.ScrollBar { visible: size < 1; contentItem: Rectangle { implicitWidth: 5; radius: 3; color: Theme.edge } }
-            delegate: Item {
-                id: cell
-                required property int index
-                required property var modelData
-                width: grid.cellWidth; height: grid.cellHeight
-                Connections { target: grid; function onWaveChanged() { if (cell.index < 42) rise.restart() } }
-                transform: Translate { id: sh }
-                SequentialAnimation {
-                    id: rise
-                    PropertyAction { target: sh; property: "y"; value: Theme.big ? 90 : 36 }
-                    PropertyAction { target: cell; property: "opacity"; value: 0 }
-                    PauseAnimation { duration: cell.index * (Theme.big ? 26 : 12) }
-                    ParallelAnimation {
-                        NumberAnimation { target: sh; property: "y"; to: 0; duration: Theme.ms * 1.2; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: cell; property: "opacity"; to: 1; duration: Theme.ms }
-                    }
-                }
-                Rectangle {
-                    anchors.fill: parent; anchors.margins: 2; radius: 16
-                    color: ma.containsMouse || (grid.currentIndex === cell.index && search.text !== "") ? Theme.hover : "transparent"
-                }
-                Kirigami.Icon { id: ic; source: cell.modelData.icon; width: 48; height: 48; anchors.horizontalCenter: parent.horizontalCenter; y: ma.containsMouse && !Theme.calm ? 9 : 13; Behavior on y { NumberAnimation { duration: Theme.ms / 2; easing.type: Theme.springy } } }
-                Txt { text: cell.modelData.name; y: 70; x: 6; width: parent.width - 12; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 13 }
-                MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: grid.start(cell.index) }
-                Accessible.role: Accessible.Button; Accessible.name: modelData.name; Accessible.onPressAction: grid.start(index)
-            }
-        }
-        Txt { visible: launcher.apps.length === 0; anchors.centerIn: parent; text: qsTr("Nessuna app con questo nome."); color: Theme.sub }
-    }
 
     // ---------- centro di controllo ----------
     ControlCenter { id: control; shown: w.open === "control"; x: w.width - width - 8; y: 8; shell: w.shell; maxHeight: w.height - 16 }

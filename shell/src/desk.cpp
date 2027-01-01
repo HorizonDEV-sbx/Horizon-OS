@@ -48,7 +48,8 @@ Desk::Desk(QObject *parent) : QObject(parent)
 // Nomi semplici per le app di sistema
 static const QHash<QString, QString> &shortNames()
 {
-    static const QHash<QString, QString> h{{QStringLiteral("org.kde.dolphin"), Desk::tr("File")}, {QStringLiteral("org.kde.konsole"), Desk::tr("Terminale")},
+    static const QHash<QString, QString> h{{QStringLiteral("org.kde.dolphin"), Desk::tr("File")}, {QStringLiteral("org.kde.konsole"), Desk::tr("Terminale")}, {QStringLiteral("org.kde.kate"), Desk::tr("Note")},
+                                          
                                            {QStringLiteral("systemsettings"), Desk::tr("Impostazioni")}};
     return h;
 }
