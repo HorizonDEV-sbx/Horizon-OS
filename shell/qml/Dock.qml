@@ -53,18 +53,15 @@ Window {
             DockIcon {
                 name: qsTr("Tutte le app"); pointerX: hover.hovered ? hover.point.position.x - row.x : -1e4
                 onClicked: w.shell.toggle("launcher")
-                Rectangle {
-                    anchors.fill: parent; radius: width * .28; color: Theme.solid; clip: true
-                    Rectangle {
-                        width: 21; height: 21; radius: 11; color: Theme.sun
-                        x: (parent.width - width) / 2
-                        y: w.shell.open === "launcher" ? 9 : 14
-                        Behavior on y { NumberAnimation { duration: Theme.ms; easing.type: Theme.springy } }
-                    }
-                    Rectangle { y: 27; width: parent.width; height: parent.height - 27; bottomLeftRadius: 13; bottomRightRadius: 13; color: Theme.solid }
-                    Rectangle { x: 8; y: 26; width: 32; height: 2.5; radius: 2; color: "white" }
-                    Rectangle { x: 15; y: 33; width: 18; height: 2.5; radius: 2; color: "white" }
+                Kirigami.Icon { anchors.fill: parent; source: "horizon-tile-cielo" }
+                Rectangle {   // il sole: sale quando l'elenco è aperto
+                    width: parent.width * .42; height: width; radius: width / 2
+                    x: (parent.width - width) / 2
+                    y: parent.height * (w.shell.open === "launcher" ? .17 : .34)
+                    gradient: Gradient { GradientStop { position: 0; color: "#fff3b8" } GradientStop { position: 1; color: "#ffbe32" } }
+                    Behavior on y { NumberAnimation { duration: Theme.ms; easing.type: Theme.springy } }
                 }
+                Kirigami.Icon { anchors.fill: parent; source: "horizon-tile-mare" }
             }
             Rectangle { width: 2; height: 32; y: 8; radius: 1; color: Theme.edge }
             Repeater {

@@ -32,14 +32,15 @@ Desk::Desk(QObject *parent) : QObject(parent)
     a->setProperty("componentDisplayName", QStringLiteral("Horizon"));
     connect(a, &QAction::triggered, this, &Desk::launcherRequested);
     const QList<QKeySequence> keys{QKeySequence(Qt::Key_Meta), QKeySequence(Qt::ALT | Qt::Key_F1)};
-    // Chi arriva dal desktop di prima ha ancora questi tasti assegnati a plasmashell
-    for (const auto &k : keys) {
-        KGlobalAccel::stealShortcutSystemwide(k);
-    }
     KGlobalAccel::self()->setDefaultShortcut(a, keys);
     // La prima volta i tasti si impongono; poi vale quello che la persona sceglie nelle Impostazioni
     QSettings once(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + QStringLiteral("/horizon-shell.ini"), QSettings::IniFormat);
     const bool first = !once.value(QStringLiteral("TastiAssegnati"), false).toBool();
+    if (first) {   // chi arriva dal desktop di prima li ha ancora assegnati a plasmashell. Solo ora: dopo sono nostri
+        for (const auto &k : keys) {
+            KGlobalAccel::stealShortcutSystemwide(k);
+        }
+    }
     KGlobalAccel::self()->setShortcut(a, keys, first ? KGlobalAccel::NoAutoloading : KGlobalAccel::Autoloading);
     once.setValue(QStringLiteral("TastiAssegnati"), true);
 }
@@ -94,6 +95,8 @@ QString Desk::icon(const QString &appId, const QString &fallback) const
         {QStringLiteral("org.horizon.appstore"), QStringLiteral("appstore")}, {QStringLiteral("org.horizon.vault"), QStringLiteral("cassaforte")},
         {QStringLiteral("org.horizon.kinect"), QStringLiteral("kinect")}, {QStringLiteral("org.horizon.vrstation"), QStringLiteral("vrstation")},
         {QStringLiteral("org.horizon.workspace"), QStringLiteral("workspace")},
+        {QStringLiteral("org.horizon.account"), QStringLiteral("account")}, {QStringLiteral("org.horizon.specsheet"), QStringLiteral("specsheet")},
+        {QStringLiteral("org.horizon.update"), QStringLiteral("aggiornamenti")}, {QStringLiteral("org.horizon.neo-diagnostics"), QStringLiteral("diagnostica")},
     };
     QString id = appId;
     if (id.endsWith(QLatin1String(".desktop"))) {
