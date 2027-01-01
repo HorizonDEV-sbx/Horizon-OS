@@ -218,7 +218,7 @@ def phase_verify(mode, fw, r, e):
     res["os"] = r.sh("grep PRETTY /etc/os-release")
     res["secure_boot"] = r.sh("mokutil --sb-state 2>&1")
     res["install_type"] = r.sh("cat /etc/horizon/install-type")
-    res["browser"] = r.sh("cat /etc/horizon-browser 2>/dev/null; xdg-settings get default-web-browser 2>/dev/null; true")
+    res["browser"] = r.sh("cat /etc/horizon-browser 2>/dev/null; XDG_CURRENT_DESKTOP=KDE xdg-mime query default x-scheme-handler/https 2>/dev/null; true")
     res["efi_entries"] = r.sh("efibootmgr 2>/dev/null | grep -iE 'horizon|ubuntu' | cut -c1-60; ls /boot/efi/EFI/*/ 2>/dev/null | tr '\\n' ' '")
     pk = EXPECT[mode] + ALWAYS
     never = NEVER + NEVER_BY_MODE.get(mode, [])
@@ -234,7 +234,7 @@ def phase_verify(mode, fw, r, e):
     res["failed_units"] = r.sh("systemctl --failed --no-legend | awk '{print $2}' | tr '\\n' ' '; true")
     res["firstboot"] = r.sh("cat /etc/horizon/firstboot-flatpaks.list 2>/dev/null | tr '\\n' ' '; systemctl is-enabled horizon-firstboot 2>&1")
     res["groups"] = r.sh("id")
-    res["horizon_apps"] = r.sh("for c in horizon-specsheet horizon-neo-diagnostics-gui horizon-appstore horizon-neo-diagnostics; "
+    res["horizon_apps"] = r.sh("for c in horizon-browser horizon-specsheet horizon-neo-diagnostics-gui horizon-appstore horizon-neo-diagnostics; "
                                 "do command -v $c >/dev/null && printf '%s ' $c; done; horizon-specsheet --text | head -1")
     res["neo_profile"] = r.sh("python3 -c \"import json;d=json.load(open('/run/horizon/neo-profile.json'));print(d['label'],'-',d['reason'])\" 2>&1")
     res["timers"] = r.sh("systemctl is-enabled horizon-neo-diagnostics.timer horizon-flatpak-appstream.timer horizon-neo-profile.service | tr '\\n' ' '")
@@ -255,7 +255,8 @@ def phase_verify(mode, fw, r, e):
     json.dump(res, open(os.path.join(r.out, "verify.json"), "w"), indent=2, ensure_ascii=False)
     r.shot("desktop-installato")
     ok = (not res["missing"] and not res["unwanted_present"] and res["install_type"] == INSTALL_TYPE.get(mode, mode)
-          and "horizon-appstore" in res["horizon_apps"] and "Specsheet" in res["horizon_apps"]
+          and ("firefox" if mode in ("workstation", "lowspec") else "org.horizon.browser") in res["browser"].splitlines()[-1]
+          and "horizon-browser" in res["horizon_apps"] and "horizon-appstore" in res["horizon_apps"] and "Specsheet" in res["horizon_apps"]
           and "enabled enabled enabled" in res["timers"]
           and (mode not in ("workstation", "lowspec") or res["variant"].startswith("workstation")))
     print("ESITO:", "OK" if ok else "FALLITO", flush=True)
