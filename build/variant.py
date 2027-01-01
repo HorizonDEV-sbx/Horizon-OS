@@ -126,7 +126,7 @@ def main():
         if "logo" in os.path.basename(rel) or "viola" in rel.lower():   # il logo è uno solo; il tema viola resta viola
             continue
         # Il desktop 2.0 ha già la sua tinta grafite (la sceglie da solo sulla Workstation)
-        if rel.startswith(("usr/share/horizon/shell/", "usr/share/plasma/shells/")) or "horizon-tile-" in rel:
+        if rel.startswith(("usr/share/horizon/shell/", "usr/share/horizon/browser/", "usr/share/plasma/shells/")) or "horizon-tile-" in rel:
             continue
         dst = os.path.join(root, rel)
         ext = os.path.splitext(rel)[1].lower()

@@ -28,5 +28,5 @@ for c in " ".join(sys.argv[2:]).split(" + "):
     elif c in ("down", "up"): btn(c == "down")
     elif c == "key": key(a[0])
     elif c == "type":
-        for ch in " ".join(a): key({" ": "spc", ".": "dot", "-": "minus"}.get(ch, "shift-" + ch.lower() if ch.isupper() else ch)); time.sleep(.04)
+        for ch in " ".join(a): key({" ": "spc", ".": "dot", "-": "minus", ":": "shift-dot", "/": "shift-7", ",": "comma"}.get(ch, "shift-" + ch.lower() if ch.isupper() else ch)); time.sleep(.04)
     elif c == "wait": time.sleep(float(a[0]))

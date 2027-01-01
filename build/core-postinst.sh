@@ -32,6 +32,12 @@ if [ -f /etc/grub.d/30_uefi-firmware ] && ! dpkg-statoverride --list /etc/grub.d
   dpkg-statoverride --update --add root root 0644 /etc/grub.d/30_uefi-firmware || true
 fi
 
+# Browser scelto all'installazione: il file delle associazioni è appena stato sostituito, si rimette la scelta
+b=$(cat /etc/horizon-browser 2>/dev/null || true)
+if [ -n "$b" ] && [ -f "/usr/share/applications/$b" ]; then
+  sed -i -E "s#^((x-scheme-handler/https?|text/html|application/xhtml\+xml)=).*#\1$b#" /etc/xdg/mimeapps.list || true
+fi
+
 gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
 update-desktop-database -q /usr/share/applications 2>/dev/null || true
 update-desktop-database -q /usr/local/share/applications 2>/dev/null || true

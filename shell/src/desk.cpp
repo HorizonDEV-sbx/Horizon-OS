@@ -71,18 +71,19 @@ QVariantList Desk::apps(const QString &query) const
     });
     QCollator c;
     c.setCaseSensitivity(Qt::CaseInsensitive);
+    auto shown = [](const KService::Ptr &s) { return shortNames().value(s->desktopEntryName(), s->name()); };
     std::sort(l.begin(), l.end(), [&](const KService::Ptr &a, const KService::Ptr &b) {
         if (!q.isEmpty()) {   // prima le app il cui nome comincia con il testo cercato
-            const bool sa = a->name().startsWith(q, Qt::CaseInsensitive), sb = b->name().startsWith(q, Qt::CaseInsensitive);
+            const bool sa = shown(a).startsWith(q, Qt::CaseInsensitive), sb = shown(b).startsWith(q, Qt::CaseInsensitive);
             if (sa != sb) {
                 return sa;
             }
         }
-        return c.compare(a->name(), b->name()) < 0;
+        return c.compare(shown(a), shown(b)) < 0;
     });
     QVariantList out;
     for (const auto &s : std::as_const(l)) {
-        out << QVariantMap{{QStringLiteral("name"), shortNames().value(s->desktopEntryName(), s->name())}, {QStringLiteral("id"), s->storageId()},
+        out << QVariantMap{{QStringLiteral("name"), shown(s)}, {QStringLiteral("id"), s->storageId()},
                            {QStringLiteral("icon"), icon(s->desktopEntryName(), s->icon())}};
     }
     return out;
@@ -95,7 +96,7 @@ QString Desk::icon(const QString &appId, const QString &fallback) const
         {QStringLiteral("org.kde.konsole"), QStringLiteral("terminale")}, {QStringLiteral("systemsettings"), QStringLiteral("impostazioni")},
         {QStringLiteral("org.horizon.appstore"), QStringLiteral("appstore")}, {QStringLiteral("org.horizon.vault"), QStringLiteral("cassaforte")},
         {QStringLiteral("org.horizon.kinect"), QStringLiteral("kinect")}, {QStringLiteral("org.horizon.vrstation"), QStringLiteral("vrstation")},
-        {QStringLiteral("org.horizon.workspace"), QStringLiteral("workspace")},
+        {QStringLiteral("org.horizon.browser"), QStringLiteral("browser")}, {QStringLiteral("org.horizon.workspace"), QStringLiteral("workspace")},
         {QStringLiteral("org.horizon.account"), QStringLiteral("account")}, {QStringLiteral("org.horizon.specsheet"), QStringLiteral("specsheet")},
         {QStringLiteral("org.horizon.update"), QStringLiteral("aggiornamenti")}, {QStringLiteral("org.horizon.neo-diagnostics"), QStringLiteral("diagnostica")},
     };

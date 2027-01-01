@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Horizon Browser
+GenericName=Browser web
+Comment=Naviga su Internet
+Exec=horizon-browser %U
+Icon=horizon-tile-browser
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=internet;web;browser;siti;navigare;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;application/pdf;
+StartupNotify=true
+StartupWMClass=org.horizon.browser
+Actions=new-window;private;
+
+[Desktop Action new-window]
+Name=Nuova finestra
+Exec=horizon-browser --new-window
+
+[Desktop Action private]
+Name=Nuova finestra privata
+Exec=horizon-browser --private

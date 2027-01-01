@@ -29,6 +29,11 @@ plasma-widgets-addons
 # horizon-shell (2.0): superfici fisse di Wayland per barra, dock e sfondo; forme disegnate
 qml6-module-org-kde-layershell
 qml6-module-qtquick-shapes
+# Horizon Browser (apps/browser): motore delle pagine web (Chromium), finestre per scegliere i file
+qml6-module-qtwebengine
+qml6-module-qtwebengine-controlsdelegates
+qml6-module-qtquick-dialogs
+qml6-module-qtquick-effects
 
 # Audio
 pipewire

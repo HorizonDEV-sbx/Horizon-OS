@@ -26,7 +26,7 @@ avvia)
   for i in $(seq 25); do "${S[@]}" root@127.0.0.1 true 2>/dev/null && { echo pronta; exit 0; }; sleep 1; done; tail -5 "$V/serial.log"; exit 1 ;;
 ferma) "${S[@]}" root@127.0.0.1 poweroff || kill "$(cat "$V/pid")" ;;
 ssh) shift; "${S[@]}" root@127.0.0.1 "$@" ;;
-u) shift; "${S[@]}" prova@127.0.0.1 "export XDG_RUNTIME_DIR=/run/user/\$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$(id -u)/bus WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland LANG=it_IT.UTF-8; $*" ;;
+u) shift; "${S[@]}" prova@127.0.0.1 "export XDG_RUNTIME_DIR=/run/user/\$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$(id -u)/bus WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 XDG_MENU_PREFIX=plasma- KDE_FULL_SESSION=true QT_QPA_PLATFORM=wayland LANG=it_IT.UTF-8; $*" ;;
 aggiorna) "$0" ssh 'set -e; cmake -G Ninja -S /src -B /root/b -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr >/tmp/c.log 2>&1 || { tail -20 /tmp/c.log; exit 1; }
     cmake --build /root/b -j3 2>&1 | grep -E "error|warning:|FAILED" || true; cmake --install /root/b >/dev/null; /src/system/installa.sh /src /' ;;
 config)   # preferenze come le avrà Horizon OS, poi sessione nuova

@@ -68,6 +68,12 @@ cmake --build "$WORK/shell-build" -j4 2>&1 | grep -E "error|warning:|Built" || t
 DESTDIR=$CHROOT cmake --install "$WORK/shell-build" --strip >/dev/null
 "$SRC/shell/system/installa.sh" "$SRC/shell" "$CHROOT"
 [[ -f $CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/org/horizon/sky/libhorizonsky.so ]] || die "manca il modulo org.horizon.sky"
+# Horizon Browser (1.2)
+cmake -S "$AP/browser" -B "$WORK/browser-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr >/dev/null
+cmake --build "$WORK/browser-build" -j4 2>&1 | grep -E "error|warning:|Built" || true
+[[ -x $WORK/browser-build/horizon-browser ]] || die "horizon-browser non compilato"
+rm -rf "$CHROOT/usr/share/horizon/browser"
+DESTDIR=$CHROOT cmake --install "$WORK/browser-build" --strip >/dev/null
 rm -f "$CHROOT/usr/share/applications/org.horizon.softlock.desktop" "$CHROOT/usr/share/applications/org.horizon.uninstall.desktop" \
       "$CHROOT/usr/share/plasma/systemsettings/externalmodules/horizon-softlock-settings.desktop"
 KCMS=$CHROOT/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings
@@ -85,8 +91,15 @@ ln -sf /usr/lib/horizon/apps/updater/engine.py "$B/horizon-update"
 install -m644 "$AP"/desktop/*.desktop "$CHROOT/usr/share/applications/"
 # I file .deb si aprono con l'App Store (0.3.0)
 mkdir -p "$CHROOT/etc/xdg"
-printf '[Default Applications]\napplication/vnd.debian.binary-package=org.horizon.appstore.desktop;\napplication/x-deb=org.horizon.appstore.desktop;\n' \
-  > "$CHROOT/etc/xdg/mimeapps.list"
+cat > "$CHROOT/etc/xdg/mimeapps.list" <<'MIME'
+[Default Applications]
+application/vnd.debian.binary-package=org.horizon.appstore.desktop
+application/x-deb=org.horizon.appstore.desktop
+x-scheme-handler/http=org.horizon.browser.desktop
+x-scheme-handler/https=org.horizon.browser.desktop
+text/html=org.horizon.browser.desktop
+application/xhtml+xml=org.horizon.browser.desktop
+MIME
 in_chroot update-desktop-database -q /usr/share/applications 2>/dev/null || true
 ICONS=$CHROOT/usr/share/icons/hicolor
 for svg in "$AP"/icons/*.svg; do

@@ -13,7 +13,7 @@ Window {
     color: "transparent"
     width: screen.width; height: Theme.barHeight
     LayerShell.Window.scope: "dock"
-    LayerShell.Window.layer: LayerShell.Window.LayerTop
+    LayerShell.Window.layer: shell.launchpad.visible ? LayerShell.Window.LayerBottom : LayerShell.Window.LayerTop   // "Tutte le app" la copre
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
     LayerShell.Window.exclusionZone: Theme.barHeight
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone

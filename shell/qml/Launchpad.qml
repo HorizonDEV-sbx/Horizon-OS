@@ -1,6 +1,7 @@
 // Tutte le app, a tutto schermo: icone grandi a pagine, ricerca in alto, tramonto dietro al dock come nell'icona
 import QtQuick
 import QtQuick.Controls.Basic as C
+import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import org.kde.layershell as LayerShell
 import org.horizon.shell
@@ -21,10 +22,6 @@ Window {
     LayerShell.Window.exclusionZone: -1     // copre tutto; solo il dock sale di un livello e resta davanti
     LayerShell.Window.keyboardInteractivity: shown ? LayerShell.Window.KeyboardInteractivityExclusive : LayerShell.Window.KeyboardInteractivityNone
 
-    readonly property bool covered: Theme.glass && t > .05
-    function blur() { Desk.blur(w, covered ? [Qt.rect(0, 0, width, height)] : [], 0) }
-    onCoveredChanged: blur()
-    onVisibleChanged: if (visible) blur()
     onShownChanged: if (shown) { search.text = ""; pages.positionViewAtBeginning(); pages.currentIndex = 0; current = -1; search.forceActiveFocus() }
 
     property var apps: Desk.apps(search.text)
@@ -48,19 +45,23 @@ Window {
     }
     function page(d) { pages.currentIndex = Math.max(0, Math.min(pages.count - 1, pages.currentIndex + d)); current = -1 }
 
-    // Cielo scuro in alto, luce del tramonto sulla linea dell'orizzonte, mare sotto
-    Rectangle {
+    // Lo sfondo del desktop sfocato, senza le finestre: i nomi si leggono sempre. Scuro in alto, luce del tramonto sull'orizzonte
+    Item {
         anchors.fill: parent; opacity: w.t
-        color: Theme.glass ? "transparent" : Theme.bg
+        Landscape {
+            id: land
+            anchors.fill: parent; hour: Theme.hour; tint: Theme.tint; seaHeight: Theme.sea; visible: !soft.visible
+            layer.enabled: soft.visible; layer.smooth: true; layer.textureSize: Qt.size(width / 4, height / 4)     // tanto è sfocato: un sedicesimo del lavoro
+        }
+        MultiEffect { id: soft; anchors.fill: parent; visible: !Theme.calm; source: land; blurEnabled: true; blur: 1; blurMax: 16; autoPaddingEnabled: false }
         Rectangle {
             width: parent.width; height: w.horizon
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.alpha(Theme.bg, .62) }
-                GradientStop { position: .62; color: Qt.alpha(Qt.tint(Theme.bg, Qt.alpha(Theme.accent, .25)), .5) }
-                GradientStop { position: 1; color: Qt.rgba(1, .68, .3, Theme.tint === "grafite" ? .12 : .34) }
+                GradientStop { position: 0; color: Qt.alpha(Theme.bg, .66) }
+                GradientStop { position: .7; color: Qt.alpha(Theme.bg, .46) }
+                GradientStop { position: 1; color: Qt.rgba(.35, .18, .05, Theme.tint === "grafite" ? .1 : .3) }
             }
         }
-        Rectangle { y: w.horizon; width: parent.width; height: Theme.sea; color: Qt.alpha(Theme.bg, .35) }
     }
     MouseArea {
         anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: w.close()

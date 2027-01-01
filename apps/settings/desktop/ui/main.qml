@@ -42,12 +42,12 @@ KCMUtils.SimpleKCM {
                         contentItem: ColumnLayout {
                             Rectangle {
                                 implicitWidth: 172; implicitHeight: 120; radius: 14; color: "transparent"
-                                border.width: level.checked ? 3 : level.visualFocus || level.hovered ? 2 : 1
-                                border.color: level.checked || level.visualFocus ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+                                border.width: option.checked ? 3 : option.visualFocus || option.hovered ? 2 : 1
+                                border.color: option.checked || option.visualFocus ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
                                 MotionPreview { anchors.fill: parent; anchors.margins: 5; radius: 9; level: option.modelData.id; tint: Conf.tint; corner: Kirigami.Theme.backgroundColor }
                             }
-                            QQC2.Label { Layout.alignment: Qt.AlignHCenter; text: level.text; font.bold: level.checked }
-                            QQC2.Label { Layout.preferredWidth: 172; text: level.modelData.text; font: Kirigami.Theme.smallFont; opacity: .75; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
+                            QQC2.Label { Layout.alignment: Qt.AlignHCenter; text: option.text; font.bold: option.checked }
+                            QQC2.Label { Layout.preferredWidth: 172; text: option.modelData.text; font: Kirigami.Theme.smallFont; opacity: .75; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
                         }
                     }
                 }

@@ -18,14 +18,8 @@ set_default_browser() {  # pacchetto
 set_default_browser_file() {  # file .desktop, programma
   local desktop=$1 bin=$2
   log "browser predefinito: $desktop"
-  mkdir -p "$ROOT/etc/xdg"
-  cat > "$ROOT/etc/xdg/mimeapps.list" <<MIME
-[Default Applications]
-x-scheme-handler/http=$desktop
-x-scheme-handler/https=$desktop
-text/html=$desktop
-application/xhtml+xml=$desktop
-MIME
+  # Il file ha anche le altre associazioni di Horizon: si cambiano solo le righe del browser
+  sed -i -E "s#^((x-scheme-handler/https?|text/html|application/xhtml\+xml)=).*#\1$desktop#" "$ROOT/etc/xdg/mimeapps.list"
   [[ -n $bin ]] && inroot update-alternatives --set x-www-browser "$bin" 2>/dev/null || true
   echo "$desktop" > "$ROOT/etc/horizon-browser"
 }

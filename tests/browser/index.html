@@ -1,0 +1,11 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Pagina di prova</title>
+<style>body{font:18px sans-serif;margin:40px;max-width:700px}button,a{margin:6px 12px 6px 0;font-size:18px}</style>
+<h1>Pagina di prova</h1><p>orizzonte mare sole orizzonte</p>
+<a href="due.html">Vai alla seconda</a><a id="n" href="due.html" target="_blank">Apri in scheda</a><a href="file.bin" download="../../.prova?.bin">Scarica</a><br>
+<button onclick="Notification.requestPermission().then(r=>p(r))">Notifiche</button>
+<button onclick="document.querySelector('#f').requestFullscreen()">Tutto schermo</button>
+<button onclick="p(confirm('Va bene?'))">Domanda</button>
+<button onclick="window.close()">Chiudi</button>
+<div id="f" style="background:#269;color:#fff;padding:30px">riquadro</div><input value="scrivi qui"><p id="o"></p>
+<script>const p=t=>{document.querySelector('#o').textContent+=t+' '};p(navigator.userAgent)
+fetch('https://www.google-analytics.com/x',{mode:'no-cors'}).then(()=>p('TRACCIATORE-PASSATO')).catch(()=>p('tracciatore-bloccato'));p('scuro:'+matchMedia('(prefers-color-scheme:dark)').matches)</script>

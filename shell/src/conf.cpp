@@ -83,15 +83,20 @@ bool Conf::welcomed() const
 
 QStringList Conf::pinned() const
 {
+    // Horizon Browser c'è sempre; accanto, l'altro browser scelto all'installazione (Firefox, o Opera dei PC aggiornati)
+    QFile other(QStringLiteral("/etc/horizon-browser"));
+    const QString browser = other.open(QIODevice::ReadOnly) ? QString::fromUtf8(other.readAll()).trimmed() : QString();
     QStringList l = m_s.value(QStringLiteral("Dock"), QStringList{
         QStringLiteral("applications:org.kde.dolphin.desktop"),
-        QStringLiteral("preferred://browser"),
+        QStringLiteral("applications:org.horizon.browser.desktop"),
+        QStringLiteral("applications:") + browser,
         QStringLiteral("applications:org.kde.kate.desktop"),
         QStringLiteral("applications:org.kde.konsole.desktop"),
         QStringLiteral("applications:org.horizon.appstore.desktop"),
         QStringLiteral("applications:systemsettings.desktop"),
     }).toStringList();
     // Un'app disinstallata non lascia un buco nel dock
+    l.removeDuplicates();
     l.removeIf([](const QString &u) {
         return u.startsWith(QLatin1String("applications:")) && !KService::serviceByStorageId(u.mid(13).section(QLatin1Char('?'), 0, 0));
     });
