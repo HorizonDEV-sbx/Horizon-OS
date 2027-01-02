@@ -96,7 +96,7 @@ def bootstrap(r, e):
     print(json.dumps(res, indent=1, ensure_ascii=False), flush=True)
     json.dump(res, open(os.path.join(r.out, "bootstrap.json"), "w"), indent=1, ensure_ascii=False)
     # l'aggiornamento può durare più dei 15 minuti in cui sudo ricorda la password
-    r.sh(f"printf '%s\\n' '{e['TEST_PASSWORD']}' | sudo -S -v 2>/dev/null; sudo systemctl reboot; true", 60)
+    r.sh(f"printf '%s\\n' '{e['TEST_PASSWORD']}' | sudo -S -v 2>/dev/null; (sleep 3; sudo systemctl reboot) >/dev/null 2>&1 & true", 60)
     it.wait_stopped(NAME, 600)          # -no-reboot: la VM si ferma al riavvio
     return "DONE" in out and VERSION in res["after"]
 
