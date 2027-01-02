@@ -218,7 +218,7 @@ def phase_verify(mode, fw, r, e):
     res["os"] = r.sh("grep PRETTY /etc/os-release")
     res["secure_boot"] = r.sh("mokutil --sb-state 2>&1")
     res["install_type"] = r.sh("cat /etc/horizon/install-type")
-    res["browser"] = r.sh("cat /etc/horizon-browser 2>/dev/null; XDG_CURRENT_DESKTOP=KDE xdg-mime query default x-scheme-handler/https 2>/dev/null; true")
+    res["browser"] = r.sh("cat /etc/horizon-browser 2>/dev/null; grep -h https= /etc/xdg/mimeapps.list; true")
     res["efi_entries"] = r.sh("efibootmgr 2>/dev/null | grep -iE 'horizon|ubuntu' | cut -c1-60; ls /boot/efi/EFI/*/ 2>/dev/null | tr '\\n' ' '")
     pk = EXPECT[mode] + ALWAYS
     never = NEVER + NEVER_BY_MODE.get(mode, [])

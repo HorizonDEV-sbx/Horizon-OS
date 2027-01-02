@@ -1,4 +1,5 @@
 #include "store.h"
+#include <KApplicationTrader>
 #include <KWindowEffects>
 #include <QClipboard>
 #include <QDBusConnection>
@@ -12,7 +13,6 @@
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QPainterPath>
-#include <QProcess>
 #include <QQuickWindow>
 #include <QRegion>
 #include <QRegularExpression>
@@ -375,14 +375,20 @@ void Store::blur(QQuickWindow *w, const QRectF &rect, qreal radius) const
 
 bool Store::isDefault() const
 {
-    QProcess p;
-    p.start(QStringLiteral("xdg-mime"), {QStringLiteral("query"), QStringLiteral("default"), QStringLiteral("x-scheme-handler/https")});
-    return p.waitForFinished(3000) && p.readAllStandardOutput().trimmed() == "org.horizon.browser.desktop";
+    if (m_madeDefault) {
+        return true;
+    }
+    const auto s = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/https"));
+    return s && s->desktopEntryName() == QLatin1String("org.horizon.browser");
 }
 
 void Store::makeDefault()
 {
-    QProcess::execute(QStringLiteral("xdg-mime"), {QStringLiteral("default"), QStringLiteral("org.horizon.browser.desktop"), QStringLiteral("x-scheme-handler/http"),
-                                                   QStringLiteral("x-scheme-handler/https"), QStringLiteral("text/html"), QStringLiteral("application/xhtml+xml")});
+    if (const auto me = KService::serviceByDesktopName(QStringLiteral("org.horizon.browser"))) {
+        for (const auto *type : {"x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"}) {
+            KApplicationTrader::setPreferredService(QLatin1String(type), me);
+        }
+        m_madeDefault = true;
+    }
     Q_EMIT defaultChanged();
 }

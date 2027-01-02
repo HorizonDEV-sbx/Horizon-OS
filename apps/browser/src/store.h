@@ -71,5 +71,6 @@ private:
     QList<QJsonObject> m_history;      // dalla più recente
     QJsonObject m_settings;
     bool m_dirty = false;
+    bool m_madeDefault = false;    // appena scelto: KDE ci mette qualche secondo a rileggere le associazioni
     QTimer m_timer;
 };
