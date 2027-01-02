@@ -124,7 +124,7 @@ chmod 644 "$CHROOT"/etc/xdg/{kdeglobals,ksplashrc,kscreenlockerrc,plasmarc,kded6
 for f in 10-help-text 50-motd-news 88-esm-announce 91-contract-ua-esm-status 91-release-upgrade 95-hwe-eol; do
   rm -f "$CHROOT/etc/update-motd.d/$f"
 done
-printf '\n%s è basato su Ubuntu ed è composto da software libero; i termini di\ndistribuzione di ogni programma sono in /usr/share/doc/*/copyright.\n%s è fornito SENZA ALCUNA GARANZIA, nei limiti consentiti dalla legge.\n\n' \
+printf '\n%s è basato su Ubuntu e contiene software libero; i termini di\ndistribuzione di ogni programma sono in /usr/share/doc/*/copyright.\nLe parti originali Horizon seguono la licenza MBHD:\nhttps://github.com/HorizonDEV-sbx/Horizon-OS/blob/main/LICENSE\n%s è fornito SENZA ALCUNA GARANZIA, nei limiti consentiti dalla legge.\n\n' \
   "$HORIZON_NAME" "$HORIZON_NAME" > "$CHROOT/etc/legal"
 
 # Il default layout del look-and-feel viene applicato solo se Plasma non ha già una configurazione

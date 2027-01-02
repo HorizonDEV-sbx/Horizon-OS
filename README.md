@@ -268,6 +268,7 @@ Stato attuale degli asset: `wallpaper.jpg` definitivo (2000×1125), logo e icona
 
 ## Licenza
 
-Horizon OS è software libero, distribuito con licenza [GNU GPL versione 3](LICENSE).
+Le parti originali di Horizon OS seguono la licenza [Made by Horizon (MBHD)](LICENSE). Il modulo di installazione per Calamares
+(`installer/calamares/`) e i temi KDE (`branding/aurorae/`, `branding/plasma/`) restano [GPL](LICENSES/GPL-3.0.txt) o LGPL.
 I pacchetti di Ubuntu, KDE e i programmi di terze parti (Steam, Opera GX, driver NVIDIA, Claude Desktop…)
 mantengono le licenze dei rispettivi autori.
